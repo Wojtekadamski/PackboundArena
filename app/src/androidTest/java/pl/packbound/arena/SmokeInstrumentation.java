@@ -117,10 +117,33 @@ public final class SmokeInstrumentation extends Instrumentation {
             tap(820,470);if(!view.profileOpen)throw new AssertionError("Profile UI");screenshot("24-achievements");
             tap(790,61);if(view.profileTab!=1||activity.profile().leaderboard(GameMode.STANDARD,Difficulty.NORMAL).size()!=1)throw new AssertionError("Offline rankings");screenshot("25-rankings");
             tap(990,61);tap(275,375);if(!view.g.terminal()||activity.profile().completed()!=1)throw new AssertionError("Duplicate terminal reward");
+            // Direct drag-to-buy, storage, rotation, and saved assortment preferences.
+            Run trade=new Run(8001);trade.pick(0);trade.gold=30;trade.offers[0]=new Run.Offer(true,7);
+            trade.offers[2]=new Run.Offer(false,4);trade.offers[3]=new Run.Offer(false,32);
+            runOnMainSync(()->{view.g=trade;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            drag(77,325,450,180);g=checkpoint(Run.Phase.SHOP,1);if(g.team[2]==null||g.team[2].kind!=7)throw new AssertionError("Drag buy creature");
+            drag(77,450,723,251);g=checkpoint(Run.Phase.SHOP,1);if(g.itemAt(1,1)==null||g.itemAt(1,1).kind!=4)throw new AssertionError("Drag buy item");
+            screenshot("26-direct-trade");tap(326,450);tap(700,585);
+            drag(326,450,430,271);g=checkpoint(Run.Phase.SHOP,1);if(g.stored(0)==null||g.stored(0).kind()!=32||g.stored(0).rot()!=1)throw new AssertionError("Drag buy to stash with rotation");
+            int storedUid=g.stored(0).uid();tap(430,271);if(!view.stashOpen)throw new AssertionError("Stash panel");screenshot("27-stash");
+            drag(77,325,793,180);g=checkpoint(Run.Phase.SHOP,1);if(g.byId(storedUid)==null||g.byId(storedUid).x!=2||g.byId(storedUid).rot!=1||g.stashCount()!=0)throw new AssertionError("Drag stash to backpack");
+            drag(793,180,77,450);g=checkpoint(Run.Phase.SHOP,1);if(g.stored(2)==null||g.stored(2).uid()!=storedUid||g.byId(storedUid)!=null)throw new AssertionError("Drag to precise stash slot");
+            tap(77,450);tap(700,585);g=checkpoint(Run.Phase.SHOP,1);if(g.stored(2).rot()!=2)throw new AssertionError("Rotate stashed");
+            tap(793,180);g=checkpoint(Run.Phase.SHOP,1);if(g.byId(storedUid)==null||g.byId(storedUid).rot!=2)throw new AssertionError("Tap deploy stored");
+            // Move the dagger away from the rune so the selected item has no crafting recipe.
+            drag(793,180,933,180);tap(820,587);g=checkpoint(Run.Phase.SHOP,1);
+            if(g.stored(0)==null||g.stored(0).uid()!=storedUid)throw new AssertionError("Stash button");
+            int beforeSale=g.gold;tap(210,386);g=checkpoint(Run.Phase.SHOP,1);if(g.stashCount()!=0||g.gold<=beforeSale)throw new AssertionError("Stash sell");
+            tap(430,271);tap(210,271);g=checkpoint(Run.Phase.SHOP,1);if(g.shopFocus!=Run.ShopFocus.CREATURES)throw new AssertionError("Shop focus");
+            tap(140,596);g=checkpoint(Run.Phase.SHOP,1);int creatureOffers=0;for(Run.Offer o:g.offers)if(o.creature)creatureOffers++;
+            if(creatureOffers!=3)throw new AssertionError("Focused reroll");screenshot("28-focused-shop");
+            runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);g=checkpoint(Run.Phase.SHOP,1);
+            if(g.shopFocus!=Run.ShopFocus.CREATURES)throw new AssertionError("Persisted shop focus");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
 
 
 

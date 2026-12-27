@@ -12,7 +12,7 @@ public final class CoreTest {
         while(r.phase==Run.Phase.SHOP){
             for(int tries=0;tries<8&&r.gold>=2;tries++){
                 boolean purchased=false;
-                for(int i=0;i<4;i++){Run.Offer o=r.offers[i];if(o!=null&&o.price()<=r.gold){if(o.creature&&r.units()<3||!o.creature||o.creature&&r.units()==3){if(r.buy(i)){purchased=true;break;}}}}
+                for(int i=0;i<4;i++){Run.Offer o=r.offers[i];if(o!=null&&o.price()<=r.gold&&(o.creature||r.firstFit(o.kind)!=null)){if(o.creature&&r.units()<3||!o.creature||o.creature&&r.units()==3){if(r.buy(i)){purchased=true;break;}}}}
                 if(!purchased){if(!r.reroll())break;}
             }
             // Distribute items evenly if room allows.
@@ -46,6 +46,7 @@ public final class CoreTest {
         System.out.println("PASS "+checks+" checks; automated runs won "+won+"/40");
     }
 }
+
 
 
 

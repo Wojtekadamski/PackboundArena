@@ -4,7 +4,7 @@ import java.util.*;
 import static pl.packbound.arena.Catalog.*;
 
 public final class Run {
-    public static final int COLS=6,MAX_COLS=8,ROWS=5,MAX_ROWS=7,LEGACY_SLOTS=3,SLOTS=4,OFFERS=4,MAX_ROUNDS=16,WIN_TARGET=10;
+    public static final int COLS=6,MAX_COLS=8,ROWS=5,MAX_ROWS=7,LEGACY_SLOTS=3,SLOTS=4,OFFERS=4,STASH_SLOTS=4,MAX_ROUNDS=16,WIN_TARGET=10;
     public enum Phase { PICK, SHOP, BATTLE, RESULT, WON, LOST }
     public static final class Unit {
         public final int kind;public int copies=1;
@@ -21,6 +21,12 @@ public final class Run {
         public int owner(){return Math.min(SLOTS-1,x/2);}
         public int[][] cells(){return shape(kind,rot);}
     }
+    public enum ShopFocus {
+        BALANCED("Mieszane",2), CREATURES("Stworzenia",3), ITEMS("Ekwipunek",1);
+        public final String title;public final int creatures;
+        ShopFocus(String title,int creatures){this.title=title;this.creatures=creatures;}
+    }
+    public record Stored(int uid,int kind,int rot){public Item def(){return ITEMS.get(kind);}public int[][] cells(){return shape(kind,rot);}}
     public static final class Offer {
         public final boolean creature;public final int kind;public boolean frozen;
         Offer(boolean creature,int kind){this.creature=creature;this.kind=kind;}
@@ -32,6 +38,7 @@ public final class Run {
     public final Unit[] team=new Unit[SLOTS];
     public final ArrayList<Placed> pack=new ArrayList<>();
     public final Offer[] offers=new Offer[OFFERS];
+    public final Stored[] stash=new Stored[STASH_SLOTS];public ShopFocus shopFocus=ShopFocus.BALANCED;
     public Phase phase=Phase.PICK;public int round=1,gold=10,hearts=5,wins,losses,draws,nextUid=1;public long rng,battleSeed;
     public GameMode mode=GameMode.STANDARD;public Difficulty difficulty=Difficulty.NORMAL;public long day,runId;public int peakRank=1;public boolean profileRecorded,alternateStarters;
     public PlayerClass playerClass=PlayerClass.ADVENTURER;public Formation formation=Formation.BALANCED;public int cols=COLS;
@@ -153,18 +160,62 @@ public final class Run {
     void fillOffers(boolean preserve){
         int tier=Math.min(3,1+(round-1)/4);
         for(int i=0;i<OFFERS;i++){if(preserve&&offers[i]!=null&&offers[i].frozen)continue;
-            if(i<2){List<Integer> pool=creaturePool(round,3);offers[i]=new Offer(true,pool.get(random(pool.size())));}
+            if(i<shopFocus.creatures){List<Integer> pool=creaturePool(round,3);offers[i]=new Offer(true,pool.get(random(pool.size())));}
             else{ArrayList<Integer> ids=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(!craftOnly(k)&&ITEMS.get(k).tier()<=tier)ids.add(k);offers[i]=new Offer(false,ids.get(random(ids.size())));}
         }
     }
     public boolean reroll(){if(phase!=Phase.SHOP||gold<1)return false;gold--;fillOffers(true);return true;}
     public boolean freeze(int i){if(phase!=Phase.SHOP||i<0||i>=OFFERS||offers[i]==null)return false;offers[i].frozen=!offers[i].frozen;return true;}
+    public boolean chooseShopFocus(ShopFocus f){if(phase!=Phase.SHOP||f==null)return false;shopFocus=f;return true;}
+    public int stashCount(){int n=0;for(Stored s:stash)if(s!=null)n++;return n;}
+    public int freeStash(){for(int i=0;i<STASH_SLOTS;i++)if(stash[i]==null)return i;return -1;}
+    public Stored stored(int slot){return slot>=0&&slot<STASH_SLOTS?stash[slot]:null;}
+    private Offer purchasable(int index){if(phase!=Phase.SHOP||index<0||index>=OFFERS)return null;Offer o=offers[index];return o!=null&&gold>=o.price()?o:null;}
+    private void paid(int index,Offer o){gold-=o.price();offers[index]=null;}
+    public boolean canBuyItemAt(int i,int x,int y,int rot){Offer o=purchasable(i);return o!=null&&!o.creature&&canPlace(o.kind,x,y,rot,-1);}
+    public boolean buyItemAt(int i,int x,int y,int rot){
+        if(!canBuyItemAt(i,x,y,rot))return false;Offer o=offers[i];
+        pack.add(new Placed(nextUid++,o.kind,x,y,Math.floorMod(rot,4)));paid(i,o);return true;
+    }
+    public boolean canBuyCreatureAt(int i,int slot){Offer o=purchasable(i);if(o==null||!o.creature||slot<0||slot>=activeSlots())return false;
+        Unit u=team[slot];return u==null||u.kind==o.kind&&u.copies<5;}
+    public boolean buyCreatureAt(int i,int slot){
+        if(!canBuyCreatureAt(i,slot))return false;Offer o=offers[i];Unit u=team[slot];
+        if(u==null)team[slot]=new Unit(o.kind);else{u.copies++;peakRank=Math.max(peakRank,u.rank());}
+        paid(i,o);return true;
+    }
+    public boolean buyToStash(int i,int slot,int rot){
+        Offer o=purchasable(i);if(o==null||o.creature||slot<0||slot>=STASH_SLOTS||stash[slot]!=null)return false;
+        stash[slot]=new Stored(nextUid++,o.kind,Math.floorMod(rot,4));paid(i,o);return true;
+    }
+    public boolean stashItem(int uid,int slot){
+        if(phase!=Phase.SHOP||slot<0||slot>=STASH_SLOTS||stash[slot]!=null)return false;Placed it=byId(uid);if(it==null)return false;
+        stash[slot]=new Stored(it.uid,it.kind,it.rot);pack.remove(it);return true;
+    }
+    public boolean placeStored(int slot,int x,int y,int rot){
+        Stored s=stored(slot);if(phase!=Phase.SHOP||s==null||!canPlace(s.kind,x,y,rot,-1))return false;
+        pack.add(new Placed(s.uid,s.kind,x,y,Math.floorMod(rot,4)));stash[slot]=null;return true;
+    }
+    public boolean placeStoredAuto(int slot){
+        Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;
+        for(int offset=0;offset<4;offset++)for(int x=0;x<cols;x++)for(int y=0;y<rows;y++)if(placeStored(slot,x,y,s.rot+offset))return true;
+        return false;
+    }
+    public boolean rotateStored(int slot){
+        Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;
+        stash[slot]=new Stored(s.uid,s.kind,(s.rot+1)%4);return true;
+    }
+    public boolean swapStored(int a,int b){
+        if(phase!=Phase.SHOP||a<0||a>=STASH_SLOTS||b<0||b>=STASH_SLOTS||stash[a]==null)return false;Stored s=stash[a];stash[a]=stash[b];stash[b]=s;return true;
+    }
+    public boolean sellStored(int slot){
+        Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;gold+=Math.max(1,s.def().cost()/2);stash[slot]=null;return true;
+    }
     public boolean buy(int i){
-        if(phase!=Phase.SHOP||i<0||i>=OFFERS||offers[i]==null)return false;Offer o=offers[i];if(gold<o.price())return false;
+        Offer o=purchasable(i);if(o==null)return false;
         if(o.creature){int merge=-1,empty=-1;for(int j=0;j<activeSlots();j++){if(team[j]==null&&empty<0)empty=j;else if(team[j]!=null&&team[j].kind==o.kind&&team[j].copies<5)merge=j;}
-            if(merge>=0){team[merge].copies++;peakRank=Math.max(peakRank,team[merge].rank());}else if(empty>=0)team[empty]=new Unit(o.kind);else return false;
-        }else{int[] pos=firstFit(o.kind);if(pos==null)return false;pack.add(new Placed(nextUid++,o.kind,pos[0],pos[1],pos[2]));}
-        gold-=o.price();offers[i]=null;return true;
+            return buyCreatureAt(i,merge>=0?merge:empty);}
+        int[] pos=firstFit(o.kind);return pos!=null?buyItemAt(i,pos[0],pos[1],pos[2]):buyToStash(i,freeStash(),0);
     }
     public boolean swap(int a,int b){if(phase!=Phase.SHOP||a<0||a>=activeSlots()||b<0||b>=activeSlots())return false;Unit tmp=team[a];team[a]=team[b];team[b]=tmp;return true;}
     public int units(){int n=0;for(Unit u:team)if(u!=null)n++;return n;}
@@ -180,6 +231,7 @@ public final class Run {
     }
     public boolean nextRound(){if(phase!=Phase.RESULT)return false;round++;gold=Math.min(20,gold+8+difficulty.income+(lastOutcome>0?1:0)+((round-2)%3==0&&playerClass==PlayerClass.ADVENTURER?2:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=6;return true;}
 }
+
 
 
 

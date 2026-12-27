@@ -6,11 +6,12 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm clear pl.packbound.arena.debug
 adb logcat -c
 adb shell am instrument -w -r pl.packbound.arena.debug.test/pl.packbound.arena.SmokeInstrumentation | tee screenshots/instrumentation.log
-for f in 01-menu 02-starters 03-shop 04-pack 05-battle 06-result 07-round-two-resume 08-recipes 09-crafted 10-expanded 11-training 12-training-battle 13-bestiary 14-forge 15-combat-report 16-journal 17-status-guide 18-formation 19-fourth-slot 20-four-fighters 21-four-report 22-mode-selector 23-terminal-score 24-achievements 25-rankings; do
+for f in 01-menu 02-starters 03-shop 04-pack 05-battle 06-result 07-round-two-resume 08-recipes 09-crafted 10-expanded 11-training 12-training-battle 13-bestiary 14-forge 15-combat-report 16-journal 17-status-guide 18-formation 19-fourth-slot 20-four-fighters 21-four-report 22-mode-selector 23-terminal-score 24-achievements 25-rankings 26-direct-trade 27-stash 28-focused-shop; do
   adb exec-out run-as pl.packbound.arena.debug cat "files/$f.png" > "screenshots/$f.png" || true
 done
 grep -q 'PACKBOUND_SMOKE_PASS' screenshots/instrumentation.log
 ! adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'
+
 
 
 

@@ -19,7 +19,7 @@ public final class ModeTest {
             if(r.canExpandTeam())r.expandTeam();
             if(r.round>=4)r.chooseFormation(Formation.VANGUARD);
             for(int tries=0;tries<8&&r.gold>=2;tries++){
-                boolean purchased=false;for(int i=0;i<4;i++){if(r.buy(i)){purchased=true;break;}}
+                boolean purchased=false;for(int i=0;i<4;i++){Run.Offer o=r.offers[i];if(o!=null&&(o.creature||r.firstFit(o.kind)!=null)&&r.buy(i)){purchased=true;break;}}
                 if(!purchased&&!r.reroll())break;
             }
             for(Run.Placed it:new ArrayList<>(r.pack)){
@@ -77,3 +77,4 @@ public final class ModeTest {
         System.out.println("PASS "+checks+" modes, difficulty, daily, endless, profile, unlock and replay checks; wins /16 "+Arrays.toString(won));
     }
 }
+
