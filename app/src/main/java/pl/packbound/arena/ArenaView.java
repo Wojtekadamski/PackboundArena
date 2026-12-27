@@ -10,13 +10,21 @@ final class ArenaView extends View {
     private static final int CREAM=0xfffff2ce,TEAL=0xff1d5749,DARK=0xff163930,GOLD=0xffffc65e,MUTED=0xffc7d9c9,RED=0xffd76c58,GREEN=0xff8dde93;
     static final float BX=618,BY=146,CELL=70;
     final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
-    Run g;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
-    boolean dragged,recipesOpen;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
+    Run g,previousGame;Tutorial tutorial;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
+    boolean dragged,recipesOpen,codexOpen;int codexPage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
-    void suspend(){if(g!=null)host.store(g);}
-    void back(){if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
-    void changed(){focus=-1;if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
+    void suspend(){if(g!=null&&tutorial==null)host.store(g);}
+    void back(){if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void changed(){focus=-1;if(tutorial!=null){tutorial.sync();invalidate();return;}if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
+    void startTutorial(){previousGame=g;tutorial=new Tutorial();g=tutorial.run;menu=false;resetSelection();resetAnimation();invalidate();}
+    void exitTutorial(){if(tutorial!=null){tutorial=null;g=previousGame;previousGame=null;menu=true;resetSelection();invalidate();}}
+    void tutorialHeader(){
+        round(12,9,1076,61,14,0xff194739);text("TRENING "+(tutorial.step.ordinal()+1)+"/8",27,32,19,GOLD,true);
+        coin(44,52);text(""+g.gold,62,58,18,GOLD,true);
+        wrap(tutorial.instruction(),170,32,750,18,CREAM,2);
+        button("Zakończ",961,18,107,43,true,false,this::exitTutorial);
+    }
     void action(boolean ok){if(ok)changed();else host.notice("Ta akcja jest teraz niedostępna.");}
     void rectangle(float x,float y,float w,float h,int color){p.setColor(color);c.drawRect(x,y,x+w,y+h,p);}
     void round(float x,float y,float w,float h,float r,int color){p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,r,r,p);}
@@ -34,6 +42,7 @@ final class ArenaView extends View {
     void coin(float x,float y){p.setColor(GOLD);c.drawCircle(x,y,13,p);p.setColor(0xffa46e28);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawCircle(x,y,9,p);p.setStyle(Paint.Style.FILL);text("G",x-5,y+5,14,0xff704a20,true);}
     void heart(float x,float y,boolean alive){p.setColor(alive?0xffee8b7b:0xff667c71);Path path=new Path();path.moveTo(x,y+11);path.cubicTo(x-25,y-3,x-11,y-20,x,y-8);path.cubicTo(x+11,y-20,x+25,y-3,x,y+11);path.close();c.drawPath(path,p);}
     void header(){
+        if(tutorial!=null){tutorialHeader();return;}
         round(12,9,1076,61,14,0xf21a473a);text("PACKBOUND",30,34,20,CREAM,true);
         text("Runda "+g.round+"/"+Run.MAX_ROUNDS,30,55,14,MUTED,false);
         coin(240,39);text(""+g.gold,258,45,22,GOLD,true);
@@ -42,7 +51,7 @@ final class ArenaView extends View {
         button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
     }
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
-        if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();}case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
         if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
     }
     void main(){
@@ -53,8 +62,28 @@ final class ArenaView extends View {
         wrap("Zbierz kompanię stworzeń. Ułóż plecak. Wygraj automatyczne bitwy.",64,255,424,23,CREAM,3);
         button("KONTYNUUJ",64,345,422,56,host.hasSave(),true,()->{try{g=host.load();menu=false;resetSelection();resetAnimation();changed();}catch(Exception e){host.notice("Nie można odczytać zapisu.");}});
         button("NOWA ROZGRYWKA",64,412,422,56,true,false,()->host.newRun(()->{g=new Run(System.nanoTime());menu=false;resetSelection();changed();}));
-        button("AKTUALIZACJE",64,480,422,46,true,false,host::checkUpdates);
-        text("Offline • alpha 0.2.0",64,548,15,MUTED,false);
+        button("SAMOUCZEK",64,480,205,46,true,true,this::startTutorial);
+        button("AKTUALIZACJE",280,480,206,46,true,false,host::checkUpdates);
+        text("Offline • alpha 0.3.0",64,548,15,MUTED,false);
+        button("BESTIARIUSZ • 30",680,520,320,54,true,false,()->{codexOpen=true;codexPage=0;focus=-1;invalidate();});
+    }
+    void codex(){
+        rectangle(0,0,1100,650,0xcd15392e);
+        panel(24,22,1052,608,0xfff0e2bf,0xffac854c);
+        Faction f=Faction.values()[codexPage];text("BESTIARIUSZ • "+f.title,45,65,30,DARK,true);
+        wrap("2 różne stworzenia tej frakcji: "+f.bonus+" dla każdego. 3 różne: podwójna premia. 3 kopie = ranga 2, 5 = ranga 3.",45,92,825,16,DARK,2);
+        button("Zamknij",930,40,120,43,true,false,()->{codexOpen=false;invalidate();});
+        ArrayList<Integer> ids=new ArrayList<>();for(int i=0;i<CREATURES.size();i++)if(faction(i)==f)ids.add(i);
+        for(int i=0;i<ids.size();i++){
+            int id=ids.get(i);Creature d=CREATURES.get(id);float x=43+i*202;
+            panel(x,142,194,365,0xffe6ebd0,0xff9aa778);art.creature(c,id,x+97,230,150,false,false);
+            wrap(d.name(),x+10,320,174,19,DARK,2);
+            text(d.role()+" • "+d.cost()+" G",x+10,361,15,DARK,true);text("HP "+d.hp()+" • ATK "+d.attack(),x+10,383,15,DARK,true);
+            text("Pancerz "+d.armor()+" • tempo "+d.cooldown(),x+10,405,13,DARK,false);
+            wrap(d.description(),x+10,426,174,14,DARK,3);
+            text("Od rundy "+unlockRound(id),x+10,493,13,0xff437744,true);
+        }
+        for(int i=0;i<Faction.values().length;i++){int index=i;button(Faction.values()[i].title,43+i*168,538,158,53,true,i==codexPage,()->{codexPage=index;focus=-1;invalidate();});}
     }
     void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;craftIndex=0;recipesOpen=false;}
     void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
@@ -79,16 +108,16 @@ final class ArenaView extends View {
         for(int i=0;i<Run.SLOTS;i++){int slot=i;float x=32+i*171;Run.Unit u=g.team[i];panel(x,113,160,119,selectedUnit==i?0xffffe0a0:0xffdce7d2,selectedUnit==i?GOLD:0xff9ab297);
             text(i==0?"PRZÓD":i==1?"ŚRODEK":"TYŁ",x+8,132,11,DARK,true);
             if(u==null){centered("+",x+80,187,44,0xff6b9b80,true);text("Wolne miejsce",x+25,217,14,DARK,false);}
-            else{Run.Stats st=g.stats(i);art.creature(c,u.kind,x+46,180,90,false,false);text(u.def().name(),x+91,158,13,DARK,true);text("★"+u.rank(),x+91,174,13,0xffa57627,true);text("HP "+st.hp(),x+91,192,15,DARK,true);text("ATK "+st.attack(),x+91,210,15,DARK,true);}
+            else{Run.Stats st=g.stats(i);art.creature(c,u.kind,x+46,180,90,false,false);wrap(u.def().name(),x+84,153,72,12,DARK,2);text("★"+u.rank()+" "+u.faction().title,x+80,182,11,g.factionLevel(i)>0?0xff347642:0xffa57627,true);text("HP "+st.hp(),x+91,192,15,DARK,true);text("ATK "+st.attack(),x+91,210,15,DARK,true);}
             hit(x,113,160,119,()->{if(selectedUnit>=0&&selectedUnit!=slot){action(g.swap(selectedUnit,slot));selectedUnit=-1;selectedUid=-1;}else{selectedUnit=selectedUnit==slot?-1:slot;selectedUid=-1;invalidate();}});}
         panel(20,254,535,305,0xf0f0e7ce,0xffa88953);text("SKLEP",32,280,22,DARK,true);text("Stuknij +, zamroź kłódką",211,280,14,0xff557466,false);
         for(int i=0;i<Run.OFFERS;i++){int idx=i;float x=32+(i%2)*257,y=290+(i/2)*126;Run.Offer o=g.offers[i];panel(x,y,245,118,o!=null&&o.frozen?0xffc7e9ef:0xffe7e1c9,0xffad9465);if(o==null){centered("Sprzedane",x+122,y+68,18,DARK,false);continue;}int cost=o.price();
             if(o.creature)art.creature(c,o.kind,x+44,y+54,88,false,false);else{round(x+8,y+12,68,68,9,ArenaArt.color(ITEMS.get(o.kind).kind()));art.icon(c,ITEMS.get(o.kind).kind(),x+16,y+20,52);}
             wrap(o.title(),x+87,y+24,145,16,DARK,2);String stat=o.creature?"HP "+CREATURES.get(o.kind).hp()+" • ATK "+CREATURES.get(o.kind).attack():"Rozmiar "+ITEMS.get(o.kind).shape().length+" pól";
-            text(stat,x+87,y+59,13,DARK,false);
+            text(stat,x+87,y+53,13,DARK,false);if(o.creature)text(faction(o.kind).title+" • "+CREATURES.get(o.kind).role(),x+87,y+70,11,0xff42745d,true);
             button(o.frozen?"Zamroż.":"Zamroź",x+8,y+80,92,32,true,false,()->action(g.freeze(idx)));
             button("Kup • "+cost+" G",x+106,y+80,131,32,g.gold>=cost,true,()->action(g.buy(idx)));
-            hit(x+80,y+8,154,65,()->host.notice(o.creature?CREATURES.get(o.kind).description():itemInfo(ITEMS.get(o.kind))));
+            hit(x+80,y+8,154,65,()->host.notice(o.creature?CREATURES.get(o.kind).description()+" • "+faction(o.kind).title+": "+faction(o.kind).bonus+" za 2 różne stworzenia.":itemInfo(ITEMS.get(o.kind))));
         }
         button("Odśwież • 1 G",20,568,244,56,g.gold>0,false,()->action(g.reroll()));
         button("WALCZ",274,568,281,56,g.units()>0,true,()->{if(g.startBattle()){resetSelection();resetAnimation();changed();}});
@@ -123,7 +152,7 @@ final class ArenaView extends View {
             if(option!=null)button("Połącz • "+option.recipe().fee()+" G",740,568,160,43,g.gold>=option.recipe().fee(),true,()->{if(g.craft(option.firstUid(),option.secondUid())){selectedUid=g.nextUid-1;craftIndex=0;changed();}});
             else button("Połącz",740,568,160,43,false,false,()->{});
             button("Sprzedaj",910,568,145,43,true,false,()->{if(g.sellItem(selectedUid)){selectedUid=-1;craftIndex=0;changed();}});
-        }else if(selectedUnit>=0&&g.team[selectedUnit]!=null){Run.Unit u=g.team[selectedUnit];Run.Stats st=g.stats(selectedUnit);text(u.def().name()+" ★"+u.rank()+" • "+u.copies+"/5 kopii",585,519,17,DARK,true);wrap(u.def().description(),585,542,478,13,DARK,2);
+        }else if(selectedUnit>=0&&g.team[selectedUnit]!=null){Run.Unit u=g.team[selectedUnit];Run.Stats st=g.stats(selectedUnit);text(u.def().name()+" ★"+u.rank()+" • "+u.copies+"/5 kopii",585,519,17,DARK,true);wrap(u.evolution()+" • "+u.faction().title+(g.factionLevel(selectedUnit)>0?" AKTYWNA "+u.faction().bonus:" • 2 różne: "+u.faction().bonus)+" • "+u.def().description(),585,540,478,12,DARK,2);
             button("Sprzedaj towarzysza",585,568,470,43,g.units()>1,false,()->{if(g.sellUnit(selectedUnit)){selectedUnit=-1;changed();}});}
         else{wrap("Przeciągaj i obracaj. Ułóż zgodne składniki obok siebie, wybierz przedmiot i naciśnij Połącz. Nowe rzędy: rundy 2 i 5.",585,527,477,15,DARK,4);}
     }
@@ -173,8 +202,9 @@ final class ArenaView extends View {
             if(anim&&fr.side()==side&&fr.actor()==i&&hp>0){float t=Math.min(1,(SystemClock.uptimeMillis()-frameStart)/(float)Math.max(1,210/speed));x+=(side==0?1:-1)*34*(float)Math.sin(t*Math.PI);}
             p.setColor(0x80243624);c.drawOval(x-64,402,x+64,424,p);
             if(fr.shields()[side][i]>0){p.setColor(0x709ad8f8);c.drawCircle(x,y,78,p);outline(x-78,y-78,156,156,78,0xff93d4fa,3);}
+            if(g.battle.ranks()[side][i]>1){int rank=g.battle.ranks()[side][i];outline(x-84,y-84,168,168,84,rank==3?GOLD:0xffa7d6fa,3);}
             art.creature(c,id,x,y,168,side==1,hp<=0);
-            round(x-66,428,132,71,8,0xe71a473a);centered(CREATURES.get(id).name(),x,448,16,CREAM,true);
+            round(x-66,428,132,71,8,0xe71a473a);centered(CREATURES.get(id).name()+" ★"+g.battle.ranks()[side][i],x,448,15,CREAM,true);
             bar(x-57,455,114,12,hp,max,hp>0?GREEN:RED);centered(hp+" / "+max+" HP",x,485,14,CREAM,true);
             if(anim&&fr.targetSide()==side&&fr.target()==i&&fr.damage()!=0){text((fr.damage()>0?"−":"+")+Math.abs(fr.damage()),x-15,240,30,fr.damage()>0?RED:GREEN,true);}
         }
@@ -193,13 +223,38 @@ final class ArenaView extends View {
         String title=g.phase==Run.Phase.WON?"MISTRZ ARENY!":g.phase==Run.Phase.LOST?"KONIEC WYPRAWY":g.lastOutcome>0?"ZWYCIĘSTWO!":g.lastOutcome<0?"PORAŻKA":"REMIS";
         centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+" / 10 • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
         wrap(g.phase==Run.Phase.RESULT?"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę.":"Nowa wyprawa to nowy plecak i inne kombinacje.",326,320,450,19,CREAM,3);
+        if(tutorial!=null){button("ZAKOŃCZ TRENING",326,407,448,60,true,true,this::exitTutorial);return;}
         button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();action(g.nextRound());}else{menu=true;suspend();invalidate();}});
+    }
+    boolean tutorialDrag(Run.Placed item){return tutorial==null||tutorial.step==Tutorial.Step.MOVE_RUNE&&item.kind==4;}
+    void highlight(float x,float y,float w,float h){outline(x,y,w,h,7,GOLD,5);}
+    void guideShop(){
+        // Retain only the lesson's valid actions. This avoids a player selling or
+        // rerolling away a required ingredient and works with controller navigation.
+        ArrayList<RectF> allowed=new ArrayList<>();allowed.add(new RectF(960,17,1070,62));
+        switch(tutorial.step){
+            case RECRUIT: allowed.add(new RectF(138,370,269,402));highlight(137,369,133,34);break;
+            case BUY_RUNE: allowed.add(new RectF(138,496,269,528));highlight(137,495,133,34);break;
+            case MOVE_RUNE:
+                Run.Placed rune=tutorial.rune();if(rune!=null){float s=cellSize(),l=packLeft();RectF from=new RectF(l+rune.x*s,BY+rune.y*s,l+(rune.x+1)*s,BY+(rune.y+1)*s);
+                    RectF to=new RectF(l+s,BY+s,l+2*s,BY+2*s);allowed.add(from);allowed.add(to);
+                    highlight(from.left+2,from.top+2,s-4,s-4);highlight(to.left+2,to.top+2,s-4,s-4);}break;
+            case CRAFT:
+                for(Run.Placed it:g.pack)for(int[] a:it.cells()){float s=cellSize(),x=packLeft()+(it.x+a[0])*s,y=BY+(it.y+a[1])*s;allowed.add(new RectF(x,y,x+s,y+s));highlight(x+2,y+2,s-4,s-4);}
+                allowed.add(new RectF(740,568,900,611));highlight(738,566,164,47);break;
+            case MERGE:
+                for(int i=0;i<2;i++)if(g.offers[i]!=null){float x=138+257*i;allowed.add(new RectF(x,370,x+131,402));highlight(x-1,369,133,34);}break;
+            case FREEZE: allowed.add(new RectF(297,370,389,402));highlight(296,369,94,34);break;
+            case FIGHT: allowed.add(new RectF(274,568,555,624));highlight(273,567,283,58);break;
+            case FINISH:break;
+        }
+        hits.removeIf(h->{for(RectF r:allowed)if(r.contains(h.rect().centerX(),h.rect().centerY()))return false;return true;});
     }
     @Override public boolean onTouchEvent(MotionEvent e){
         float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;int k=e.getActionMasked();
-        if(k==MotionEvent.ACTION_DOWN){requestFocus();downX=x;downY=y;dragUid=-1;dragged=false;if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}return true;}
+        if(k==MotionEvent.ACTION_DOWN){requestFocus();downX=x;downY=y;dragUid=-1;dragged=false;if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null&&tutorialDrag(it)){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}return true;}
         if(k==MotionEvent.ACTION_MOVE&&dragUid>0){if(Math.hypot(x-downX,y-downY)>8)dragged=true;dragX=x;dragY=y;if(dragged)invalidate();return true;}
-        if(k==MotionEvent.ACTION_UP){focus=-1;if(dragged&&dragUid>0){Run.Placed it=g.byId(dragUid);if(it!=null){selectedUid=it.uid;selectedUnit=-1;craftIndex=0;if(inPack(x,y))action(g.move(it.uid,cellX(x)-grabX,cellY(y)-grabY,it.rot));}dragUid=-1;dragged=false;invalidate();performClick();return true;}
+        if(k==MotionEvent.ACTION_UP){focus=-1;if(dragged&&dragUid>0){Run.Placed it=g.byId(dragUid);if(it!=null){selectedUid=it.uid;selectedUnit=-1;craftIndex=0;if(inPack(x,y)&&(tutorial==null||cellX(x)-grabX==1&&cellY(y)-grabY==1))action(g.move(it.uid,cellX(x)-grabX,cellY(y)-grabY,it.rot));}dragUid=-1;dragged=false;invalidate();performClick();return true;}
             dragUid=-1;for(Hit h:new ArrayList<>(hits))if(h.rect().contains(x,y)){h.action().run();performClick();break;}return true;}
         if(k==MotionEvent.ACTION_CANCEL){dragged=false;dragUid=-1;invalidate();}return true;
     }
@@ -207,4 +262,5 @@ final class ArenaView extends View {
     @Override public boolean onKeyDown(int key,KeyEvent e){if(hits.isEmpty())return super.onKeyDown(key,e);
         switch(key){case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_DPAD_DOWN:focus=(focus+1)%hits.size();invalidate();return true;case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_DPAD_UP:focus=Math.floorMod(focus-1,hits.size());invalidate();return true;case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:if(focus>=0&&focus<hits.size())hits.get(focus).action().run();return true;case KeyEvent.KEYCODE_BUTTON_B:back();return true;default:return super.onKeyDown(key,e);}}
 }
+
 

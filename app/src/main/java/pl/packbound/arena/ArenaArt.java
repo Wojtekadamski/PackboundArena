@@ -5,13 +5,13 @@ import android.graphics.*;
 import static pl.packbound.arena.Catalog.*;
 
 final class ArenaArt {
-    final Bitmap arena,creatures;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+    final Bitmap arena,creatures,creatures2;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     final Rect src=new Rect();final RectF dst=new RectF();
-    ArenaArt(Context c){arena=BitmapFactory.decodeResource(c.getResources(),R.drawable.arena);creatures=BitmapFactory.decodeResource(c.getResources(),R.drawable.creatures);if(arena==null||creatures==null)throw new IllegalStateException("Missing art");}
+    ArenaArt(Context c){arena=BitmapFactory.decodeResource(c.getResources(),R.drawable.arena);creatures=BitmapFactory.decodeResource(c.getResources(),R.drawable.creatures);creatures2=BitmapFactory.decodeResource(c.getResources(),R.drawable.creatures2);if(arena==null||creatures==null||creatures2==null)throw new IllegalStateException("Missing art");}
     void background(Canvas c){dst.set(0,0,1100,650);p.setAlpha(255);c.drawBitmap(arena,null,dst,p);}
     void creature(Canvas c,int id,float x,float y,float size,boolean flip,boolean dead){
-        int w=creatures.getWidth()/4,h=creatures.getHeight()/3;src.set(id%4*w,id/4*h,id%4*w+w,id/4*h+h);dst.set(x-size/2,y-size/2,x+size/2,y+size/2);
-        p.setAlpha(dead?85:255);c.save();if(flip)c.scale(-1,1,x,y);c.drawBitmap(creatures,src,dst,p);c.restore();p.setAlpha(255);
+        Bitmap atlas=id<12?creatures:creatures2;int cols=id<12?4:6,idx=id<12?id:id-12;int w=atlas.getWidth()/cols,h=atlas.getHeight()/3;src.set(idx%cols*w,idx/cols*h,idx%cols*w+w,idx/cols*h+h);dst.set(x-size/2,y-size/2,x+size/2,y+size/2);
+        p.setAlpha(dead?85:255);c.save();if(flip)c.scale(-1,1,x,y);c.drawBitmap(atlas,src,dst,p);c.restore();p.setAlpha(255);
     }
     static int color(Kind k){return switch(k){case BLADE->0xffbf674d;case SHIELD->0xff679cb5;case FOOD->0xffdba653;case HERB->0xff78b86a;case ARCANE->0xffa285d9;case TOOL->0xffa9b5b7;};}
     void icon(Canvas c,Kind k,float x,float y,float size){
@@ -33,3 +33,4 @@ final class ArenaArt {
         c.restore();
     }
 }
+

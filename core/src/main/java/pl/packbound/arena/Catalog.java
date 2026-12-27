@@ -4,7 +4,23 @@ import java.util.*;
 
 public final class Catalog {
     private Catalog(){}
-    public enum Ability { GUARD, BURST, HEAL, POISON, SNIPE, HASTE, THORNS, RAGE, SUPPORT, SHIELD, DRAIN, FROST }
+    public enum Ability { GUARD, BURST, HEAL, POISON, SNIPE, HASTE, THORNS, RAGE, SUPPORT, SHIELD, DRAIN, FROST, CLEAVE, BARRIER, EXECUTE, RENEW, MARK, COUNTER }
+    public enum Faction {
+        FOREST("Puszcza","+3 HP"), EMBER("Żar","+2 ATK"), TIDE("Fala","+2 osłony"),
+        SKY("Wiatr","−1 czasu ataku"), ARCANE("Runy","+2 regeneracji"), FORGE("Kuźnia","+1 pancerza");
+        public final String title,bonus;
+        Faction(String title,String bonus){this.title=title;this.bonus=bonus;}
+    }
+    public static final int LEGACY_CREATURE_COUNT=12;
+    private static final Faction[] OLD_FACTIONS={Faction.FOREST,Faction.EMBER,Faction.ARCANE,Faction.SKY,Faction.FORGE,Faction.EMBER,Faction.TIDE,Faction.SKY,Faction.FOREST,Faction.TIDE,Faction.FORGE,Faction.ARCANE};
+    public static Faction faction(int id){return id<12?OLD_FACTIONS[id]:Faction.values()[(id-12)%6];}
+    public static int unlockRound(int id){return id<6?1:id<10?3:id<12?6:id<18?1:id<24?3:6;}
+    public static List<Integer> creaturePool(int round,int rules){
+        ArrayList<Integer> ids=new ArrayList<>();
+        if(rules<3){int max=round<3?6:round<6?10:LEGACY_CREATURE_COUNT;for(int i=0;i<max;i++)ids.add(i);}
+        else for(int i=0;i<CREATURES.size();i++)if(unlockRound(i)<=round)ids.add(i);
+        return ids;
+    }
     public enum Kind { BLADE, SHIELD, FOOD, HERB, ARCANE, TOOL }
     public record Creature(String name,String role,int hp,int attack,int armor,int cooldown,int cost,Ability ability,int color,String description){}
     public record Item(String name,Kind kind,int[][] shape,int hp,int attack,int armor,int speed,int cost,int tier,String description){}
@@ -36,7 +52,25 @@ public final class Catalog {
       new Creature("Hollow Sprout","Ochrona",15,3,1,4,4,Ability.SHIELD,0xff81c4a0,"Co druga akcja daje osłonę rannemu."),
       new Creature("Glacier Lynx","Kontrola",13,6,0,4,4,Ability.FROST,0xff91d6f4,"Co drugie trafienie opóźnia cel."),
       new Creature("Stone Roc","Berserker",19,5,1,5,5,Ability.RAGE,0xffd6a88c,"Poniżej połowy HP: +3 ataku."),
-      new Creature("Lantern Wisp","Mag",10,6,0,4,5,Ability.DRAIN,0xffeecb73,"Odzyskuje część zadawanych obrażeń.")
+      new Creature("Lantern Wisp","Mag",10,6,0,4,5,Ability.DRAIN,0xffeecb73,"Odzyskuje część zadawanych obrażeń."),
+      new Creature("Acorn Hedgehog","Obrona",15,4,2,5,3,Ability.COUNTER,0xff8fbd60,"Po otrzymaniu ciosu kontratakuje raz na 3 tyknięcia."),
+      new Creature("Ash Salamander","Atak",12,5,0,4,3,Ability.CLEAVE,0xffe98649,"Co trzeci atak uderza też kolejnego wroga."),
+      new Creature("Brook Frog","Wsparcie",13,4,0,4,3,Ability.RENEW,0xff69c8d6,"Co trzecia akcja leczy wszystkich sojuszników."),
+      new Creature("Gale Ferret","Łowca",11,5,0,3,3,Ability.MARK,0xffd5e0dc,"Co drugie trafienie osłabia pancerz celu."),
+      new Creature("Spore Crab","Mag",14,4,1,5,3,Ability.POISON,0xffab8adc,"Zatruwa cel na 3 tyknięcia na rangę."),
+      new Creature("Cog Mouse","Wsparcie",12,4,1,4,3,Ability.BARRIER,0xffbda66b,"Co trzecia akcja daje całej drużynie osłonę."),
+      new Creature("Briar Boar","Tank",17,5,2,5,4,Ability.GUARD,0xff77ab60,"Osłona całej drużyny na początku."),
+      new Creature("Phoenix Chick","Atak",12,6,0,4,4,Ability.DRAIN,0xffea9852,"Odzyskuje część zadawanych obrażeń."),
+      new Creature("Coral Seahorse","Wsparcie",14,4,1,4,4,Ability.RENEW,0xff6fcfca,"Co trzecia akcja leczy wszystkich sojuszników."),
+      new Creature("Storm Falcon","Łowca",12,6,0,3,4,Ability.EXECUTE,0xffc7dce0,"Dobija osłabionych: dodatkowy atak przy niskim HP celu."),
+      new Creature("Crystal Bat","Mag",12,5,0,4,4,Ability.MARK,0xffa38bd1,"Co drugie trafienie osłabia pancerz celu."),
+      new Creature("Copper Tortoise","Obrona",19,4,3,5,4,Ability.COUNTER,0xffbd9a69,"Po otrzymaniu ciosu kontratakuje raz na 3 tyknięcia."),
+      new Creature("Verdant Stag","Wsparcie",18,5,1,4,5,Ability.RENEW,0xff73be71,"Co trzecia akcja leczy wszystkich sojuszników."),
+      new Creature("Lava Wyrmling","Atak",15,7,0,4,5,Ability.CLEAVE,0xffec8050,"Co trzeci atak uderza też kolejnego wroga."),
+      new Creature("Frost Narwhal","Kontrola",17,6,1,4,5,Ability.FROST,0xff8bd2ef,"Co drugie trafienie opóźnia cel."),
+      new Creature("Thunder Lion","Łowca",16,7,1,4,5,Ability.EXECUTE,0xffe5bc6b,"Dobija osłabionych: dodatkowy atak przy niskim HP celu."),
+      new Creature("Moon Jelly","Mag",13,6,0,4,5,Ability.BARRIER,0xffb4a1ed,"Co trzecia akcja daje całej drużynie osłonę."),
+      new Creature("Gear Golem","Tank",21,5,3,5,5,Ability.COUNTER,0xffb6b7b2,"Po otrzymaniu ciosu kontratakuje raz na 3 tyknięcia.")
     ));
     static int[][] s(int... xy){int[][] a=new int[xy.length/2][2];for(int i=0;i<a.length;i++){a[i][0]=xy[2*i];a[i][1]=xy[2*i+1];}return a;}
     public static final List<Item> ITEMS=Collections.unmodifiableList(Arrays.asList(
@@ -74,4 +108,5 @@ public final class Catalog {
       new Item("Kamienny amulet",Kind.SHIELD,s(0,0),2,0,1,0,3,2,"+2 HP, +1 pancerza; sąsiad z narzędziem wzmacnia.")
     ));
 }
+
 

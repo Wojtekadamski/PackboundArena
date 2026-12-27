@@ -60,8 +60,26 @@ public final class SmokeInstrumentation extends Instrumentation {
             drag(682,175,682,408);g=checkpoint(Run.Phase.SHOP,2);if(g.pack.get(0).y!=4)throw new AssertionError("Move to extended rows");
             screenshot("10-expanded");
             runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);g=checkpoint(Run.Phase.SHOP,2);if(g.rows!=6||g.craftCount!=1||g.pack.get(0).y!=4)throw new AssertionError("Persistence");
+            // The real tutorial UI must not alter a saved campaign.
+            byte[] campaign=RunSave.encode(g);
+            tap(1020,39);tap(170,503);
+            if(view.tutorial==null||view.tutorial.step!=Tutorial.Step.RECRUIT)throw new AssertionError("Training start");
+            screenshot("11-training");
+            tap(200,386);if(view.tutorial.step!=Tutorial.Step.BUY_RUNE)throw new AssertionError("Training recruit");
+            tap(200,512);if(view.tutorial.step!=Tutorial.Step.MOVE_RUNE)throw new AssertionError("Training rune");
+            drag(863,391,723,251);if(view.tutorial.step!=Tutorial.Step.CRAFT)throw new AssertionError("Training drag");
+            tap(653,181);tap(820,587);if(view.tutorial.step!=Tutorial.Step.MERGE)throw new AssertionError("Training craft");
+            tap(200,386);tap(460,386);if(view.tutorial.step!=Tutorial.Step.FREEZE)throw new AssertionError("Training merge");
+            tap(330,386);if(view.tutorial.step!=Tutorial.Step.FIGHT)throw new AssertionError("Training freeze");
+            tapNow(410,596);screenshot("12-training-battle");if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);
+            waitForIdleSync();if(view.tutorial.step!=Tutorial.Step.FINISH)throw new AssertionError("Training finish");
+            tap(550,435);if(!view.menu||view.tutorial!=null||!java.util.Arrays.equals(campaign,RunSave.encode(activity.load())))throw new AssertionError("Training save isolation");
+            tap(820,545);if(!view.codexOpen)throw new AssertionError("Bestiary open");screenshot("13-bestiary");
+            tap(965,565);if(view.codexPage!=5)throw new AssertionError("Bestiary faction");screenshot("14-forge");
+            tap(990,62);if(view.codexOpen)throw new AssertionError("Bestiary close");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
 
