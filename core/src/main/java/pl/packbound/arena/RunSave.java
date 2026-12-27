@@ -11,14 +11,14 @@ public final class RunSave {
     private RunSave(){}
     public static byte[] encode(Run g)throws IOException{
         ByteArrayOutputStream data=new ByteArrayOutputStream();try(DataOutputStream out=new DataOutputStream(data)){
-            out.writeInt(MAGIC);out.writeInt(9);out.writeByte(g.phase.ordinal());out.writeLong(g.rng);out.writeLong(g.battleSeed);
+            out.writeInt(MAGIC);out.writeInt(10);out.writeByte(g.phase.ordinal());out.writeLong(g.rng);out.writeLong(g.battleSeed);
             for(int n:new int[]{g.round,g.gold,g.hearts,g.wins,g.losses,g.draws,g.nextUid,g.lastOutcome})out.writeInt(n);
             for(Run.Unit u:g.team){out.writeBoolean(u!=null);if(u!=null){out.writeByte(u.kind);out.writeByte(u.copies);}}
             out.writeByte(g.rows);out.writeByte(g.battleRules);out.writeInt(g.craftCount);out.writeByte(g.cols);out.writeByte(g.playerClass.ordinal());out.writeByte(g.formation.ordinal());out.writeByte(g.mode.ordinal());out.writeByte(g.difficulty.ordinal());out.writeLong(g.day);out.writeLong(g.runId);out.writeByte(g.peakRank);out.writeBoolean(g.profileRecorded);out.writeBoolean(g.alternateStarters);
             out.writeByte(g.pack.size());for(Run.Placed p:g.pack){out.writeInt(p.uid);out.writeByte(p.kind);out.writeByte(p.x);out.writeByte(p.y);out.writeByte(p.rot);out.writeByte(p.copies);}
             for(Run.Offer o:g.offers){out.writeBoolean(o!=null);if(o!=null){out.writeBoolean(o.creature);out.writeByte(o.kind);out.writeBoolean(o.frozen);}}
             out.writeByte(g.shopFocus.ordinal());for(Run.Stored it:g.stash){out.writeBoolean(it!=null);if(it!=null){out.writeInt(it.uid());out.writeByte(it.kind());out.writeByte(it.rot());out.writeByte(it.copies());}}
-            out.writeByte(g.modifier.ordinal());
+            out.writeByte(g.modifier.ordinal());out.writeByte(g.contract==null?0:g.contract.ordinal()+1);out.writeLong(g.scoutSeed);
         }
         byte[] raw=data.toByteArray();CRC32 crc=new CRC32();crc.update(raw);data.reset();data.write(raw);new DataOutputStream(data).writeLong(crc.getValue());return data.toByteArray();
     }
@@ -27,7 +27,7 @@ public final class RunSave {
         if(saved==null||saved.length<48||saved.length>MAX_BYTES)throw new IOException("Size");int len=saved.length-8;CRC32 crc=new CRC32();crc.update(saved,0,len);
         if(new DataInputStream(new ByteArrayInputStream(saved,len,8)).readLong()!=crc.getValue())throw new IOException("CRC");
         try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(saved,0,len))){
-            if(in.readInt()!=MAGIC)throw new IOException("Magic");int version=in.readInt();if(version<1||version>9)throw new IOException("Version");
+            if(in.readInt()!=MAGIC)throw new IOException("Magic");int version=in.readInt();if(version<1||version>10)throw new IOException("Version");
             Run.Phase phase=Run.Phase.values()[range(in.readUnsignedByte(),0,Run.Phase.values().length-1)];long seed=in.readLong();if(seed==0)throw new IOException("RNG");
             Run g=new Run(seed);g.phase=phase;g.battleSeed=in.readLong();
             g.round=range(in.readInt(),1,version>=6?Integer.MAX_VALUE-1:Run.MAX_ROUNDS);g.gold=range(in.readInt(),0,version==1?100:1000);g.hearts=range(in.readInt(),0,5);g.wins=range(in.readInt(),0,version>=6?Integer.MAX_VALUE-1:Run.WIN_TARGET);g.losses=range(in.readInt(),0,5);g.draws=range(in.readInt(),0,version>=6?Integer.MAX_VALUE-1:Run.MAX_ROUNDS);g.nextUid=range(in.readInt(),1,Integer.MAX_VALUE);g.lastOutcome=range(in.readInt(),-1,1);
@@ -53,6 +53,10 @@ public final class RunSave {
                 for(int i=0;i<Run.STASH_SLOTS;i++)if(in.readBoolean()){int uid=range(in.readInt(),1,g.nextUid-1),kind=range(in.readUnsignedByte(),0,itemCount-1),rot=range(in.readUnsignedByte(),0,3);
                     if(!ids.add(uid))throw new IOException("Duplicate stash uid");g.stash[i]=new Run.Stored(uid,kind,rot,version>=8?range(in.readUnsignedByte(),1,4):1);}}
             if(version>=9){g.modifier=ChallengeModifier.values()[range(in.readUnsignedByte(),0,ChallengeModifier.values().length-1)];if(g.mode!=GameMode.DAILY&&g.modifier!=ChallengeModifier.NONE)throw new IOException("Modifier mode");}
+            if(version>=10){int c=range(in.readUnsignedByte(),0,Contract.values().length);if(c!=0){
+                g.contract=Contract.values()[c-1];if(phase==Run.Phase.PICK||!g.contracts().contains(g.contract)
+                    ||phase!=Run.Phase.SHOP&&!g.contract.ready(g))throw new IOException("Contract state");}
+                g.scoutSeed=in.readLong();if(g.scoutSeed!=0&&(phase==Run.Phase.PICK||phase!=Run.Phase.SHOP&&g.scoutSeed!=g.battleSeed))throw new IOException("Scout state");}
             if(in.available()!=0||phase!=Run.Phase.PICK&&g.units()==0||phase==Run.Phase.PICK&&(g.units()!=0||!g.pack.isEmpty()||g.stashCount()!=0))throw new IOException("State");
             if(phase==Run.Phase.BATTLE||phase==Run.Phase.RESULT||phase==Run.Phase.WON||phase==Run.Phase.LOST){if(g.battleSeed==0)throw new IOException("Battle seed");g.battle=BattleEngine.fight(g,g.battleSeed);}
             return g;

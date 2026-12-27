@@ -11,14 +11,14 @@ final class ArenaView extends View {
     static final float BX=618,BY=146,CELL=70;
     final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
     Run g,previousGame;Tutorial tutorial;boolean menu=true,previousMenu,previousRecipes,previousStash;int previousRecipePage;Recipe recipeHint,recipeDetail;int itemDetailKind=-1,detailOwner=-1,detailCopies=1;final HashSet<Integer> readyUids=new HashSet<>();int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
-    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen,setupOpen,profileOpen,alternatePage,stashOpen,rivalOpen;
+    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen,setupOpen,profileOpen,alternatePage,stashOpen,rivalOpen,contractOpen,scoutOpen;Run scouted;
     int selectedOffer=-1,selectedStored=-1,offerRot,dragOffer=-1,dragStored=-1,dragRot;
     static final RectF STASH_TARGET=new RectF(323,257,544,286);
     GameMode selectedMode=GameMode.STANDARD,rankMode=GameMode.STANDARD;Difficulty selectedDifficulty=Difficulty.NORMAL,rankDifficulty=Difficulty.NORMAL;int profileTab;int codexPage,codexSheet,reportPage,recipePage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
     void suspend(){if(g!=null&&tutorial==null)host.store(g);}
-    void back(){if(rivalOpen){rivalOpen=false;invalidate();return;}if(itemDetailKind>=0){itemDetailKind=-1;invalidate();return;}if(recipeDetail!=null){recipeDetail=null;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(setupOpen){setupOpen=false;invalidate();return;}if(profileOpen){profileOpen=false;invalidate();return;}if(formationOpen){formationOpen=false;invalidate();return;}if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(stashOpen){stashOpen=false;selectedStored=-1;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void back(){if(scoutOpen){scoutOpen=false;scouted=null;invalidate();return;}if(contractOpen){contractOpen=false;invalidate();return;}if(rivalOpen){rivalOpen=false;invalidate();return;}if(itemDetailKind>=0){itemDetailKind=-1;invalidate();return;}if(recipeDetail!=null){recipeDetail=null;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(setupOpen){setupOpen=false;invalidate();return;}if(profileOpen){profileOpen=false;invalidate();return;}if(formationOpen){formationOpen=false;invalidate();return;}if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(stashOpen){stashOpen=false;selectedStored=-1;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
     void changed(){focus=-1;if(tutorial!=null){tutorial.sync();invalidate();return;}if(g!=null)host.completeRun(g);if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
     void startTutorial(){startTraining(false);}
     void startForgeTutorial(){startTraining(true);}
@@ -62,7 +62,7 @@ final class ArenaView extends View {
         button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
     }
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
-        if(setupOpen)setup();else if(profileOpen)profileScreen();else if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(formationOpen)formationMenu();if(rivalOpen)rivalPanel();if(itemDetailKind>=0)itemInfoPanel();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(setupOpen)setup();else if(profileOpen)profileScreen();else if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(formationOpen)formationMenu();if(rivalOpen)rivalPanel();if(contractOpen)contractPanel();if(scoutOpen)scoutPanel();if(itemDetailKind>=0)itemInfoPanel();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
         if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
     }
     void main(){
@@ -175,7 +175,7 @@ final class ArenaView extends View {
         wrap("Ogień + mróz = szok termiczny (4 obrażenia, osłona chroni). Trucizna + krwawienie = infekcja (3 HP, omija osłonę). Kombinacja zużywa oba efekty.",60,530,963,16,DARK,2);
         wrap("Dzwon oczyszczenia usuwa jeden negatywny efekt co 3 akcje. Osłona, leczenie i regeneracja nadal działają podczas walki.",60,578,963,16,DARK,2);
     }
-    void resetSelection(){recipeHint=recipeDetail=null;itemDetailKind=-1;selectedUid=selectedUnit=dragUid=selectedOffer=selectedStored=dragOffer=dragStored=-1;stashOpen=false;offerRot=0;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;formationOpen=false;rivalOpen=false;recipePage=0;alternatePage=false;}
+    void resetSelection(){recipeHint=recipeDetail=null;itemDetailKind=-1;selectedUid=selectedUnit=dragUid=selectedOffer=selectedStored=dragOffer=dragStored=-1;stashOpen=false;offerRot=0;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;formationOpen=false;rivalOpen=false;contractOpen=false;scoutOpen=false;scouted=null;recipePage=0;alternatePage=false;}
     void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
     void pick(){
         header();panel(30,84,1040,70,0xec205748,0xff9fbda4);
@@ -224,8 +224,10 @@ final class ArenaView extends View {
         rectangle(0,76,1100,574,0x9b14392f);header();
         panel(20,81,535,163,0xeaf0e7ce,0xffa88953);
         Rival rival=g.rival();
-        wrap("DRUŻYNA • "+g.playerClass.title+(g.modifier!=ChallengeModifier.NONE?" • "+g.modifier.label(g.day):""),32,104,rival!=null?285:512,14,DARK,1);
-        if(rival!=null)button("★ "+rival.title,323,85,220,25,true,true,()->{rivalOpen=true;invalidate();});
+        boolean contracts=tutorial==null&&!g.contracts().isEmpty();
+        wrap("DRUŻYNA • "+g.playerClass.title+(g.modifier!=ChallengeModifier.NONE?" • "+g.modifier.label(g.day):""),32,104,contracts?(rival!=null?200:330):rival!=null?285:512,14,DARK,1);
+        if(rival!=null)button("★ "+rival.title,contracts?229:323,85,contracts?172:220,25,true,true,()->{rivalOpen=true;invalidate();});
+        if(contracts)button(g.contract==null?"Kontrakty":g.contract.ready(g)?"Kontrakt ✓":"Kontrakt !",407,85,136,25,true,g.contract!=null&&g.contract.ready(g),()->{contractOpen=true;focus=-1;invalidate();});
         int slots=g.activeSlots();float cardW=slots==3?160:121,spacing=slots==3?171:130;
         for(int i=0;i<slots;i++){int slot=i;float x=32+i*spacing;Run.Unit u=g.team[i];panel(x,113,cardW,119,selectedUnit==i?0xffffe0a0:0xffdce7d2,selectedUnit==i?GOLD:0xff9ab297);
             text(i==0?"PRZÓD":i==slots-1?"TYŁ":"ŚRODEK "+i,x+8,132,11,DARK,true);
@@ -251,7 +253,8 @@ final class ArenaView extends View {
             hit(x+6,y+5,232,72,()->chooseOffer(idx));
         }
         if(stashOpen)button("SKLEP",20,568,244,56,true,false,this::toggleStash);else button("Odśwież • "+g.rerollCost()+" G",20,568,244,56,g.gold>=g.rerollCost(),false,()->{selectedOffer=-1;action(g.reroll());});
-        button("WALCZ",274,568,281,56,g.units()>0,true,()->{if(g.startBattle()){resetSelection();resetAnimation();changed();}});
+        if(tutorial==null)button(g.scoutSeed!=0?"Zwiad ✓":"Zwiad • "+g.scoutCost()+" G",274,568,106,56,true,false,()->{scouted=g.scoutOpponent();scoutOpen=true;focus=-1;invalidate();});
+        button(g.contract!=null&&!g.contract.ready(g)?"Sprawdź kontrakt":"WALCZ",tutorial==null?390:274,568,tutorial==null?165:281,56,g.units()>0,true,()->{if(g.contract!=null&&!g.contract.ready(g)){contractOpen=true;focus=-1;invalidate();return;}if(g.startBattle()){resetSelection();resetAnimation();changed();}});
         pack();
     }
     void drawStash(){
@@ -450,6 +453,53 @@ final class ArenaView extends View {
         centered("Nagroda za zwycięstwo: +2 G w następnej rundzie.",550,463,18,0xff347642,true);
         button("Wróć do przygotowań",330,486,440,44,true,true,()->{rivalOpen=false;invalidate();});
     }
+    void scoutPanel(){
+        hits.clear();rectangle(0,0,1100,650,0xd017352b);panel(90,80,920,490,0xfff3e5c4,0xffb58746);
+        text("ZWIAD PRZED WALKĄ",116,121,26,DARK,true);
+        button("Zamknij",856,94,128,42,true,false,()->{scoutOpen=false;scouted=null;focus=-1;invalidate();});
+        if(scouted==null){
+            centered("Poznaj drużynę rywala przed walką",550,208,29,DARK,true);
+            wrap("Zwiadowca ujawni przeciwników, ich wyposażenie, formację i statystyki. Rywal nie zmieni się nawet po odświeżeniu sklepu. Raport będzie dostępny aż do walki.",195,260,710,21,DARK,4);
+            centered("Koszt: "+g.scoutCost()+" G • bez premii do statystyk",550,381,20,0xff875b18,true);
+            button("Wyślij zwiadowcę • "+g.scoutCost()+" G",320,428,460,55,g.canScout(),true,()->{if(g.buyScout()){scouted=g.scoutOpponent();changed();}else action(false);});
+            return;
+        }
+        centered("Formacja: "+scouted.formation.title+"  •  Klasa: "+scouted.playerClass.title,550,157,18,DARK,true);
+        int slots=scouted.activeSlots();float w=slots==4?207:278,step=w+10;
+        for(int i=0;i<slots;i++){
+            float x=116+i*step;Run.Unit u=scouted.team[i];panel(x,176,w,334,0xffdce7d2,0xff9ab297);
+            text(i==0?"PRZÓD":i==slots-1?"TYŁ":"ŚRODEK "+i,x+12,199,13,DARK,true);
+            if(u==null){centered("Wolne miejsce",x+w/2,340,18,DARK,false);continue;}
+            Run.Stats st=scouted.stats(i);art.creature(c,u.kind,x+w/2,258,108,false,false);
+            centered(u.def().name()+" ★"+u.rank(),x+w/2,316,16,DARK,true);
+            centered(u.faction().title+" • "+u.def().role(),x+w/2,335,13,DARK,false);
+            centered("HP "+st.hp()+"  •  ATK "+st.attack(),x+w/2,357,16,DARK,true);
+            centered("Pancerz "+st.armor()+" • Osłona "+st.guard(),x+w/2,377,13,DARK,false);
+            wrap(u.def().description(),x+10,399,w-20,12,DARK,2);
+            int k=0;
+            for(Run.Placed it:scouted.pack)if(it.owner()==i&&k<10){float a=x+10+(k%5)*37,b=430+(k/5)*34;
+                round(a,b,32,32,4,ArenaArt.color(it.def().kind()));art.item(c,it.kind,a,b,32);text(""+it.rank(),a+25,b+30,10,DARK,true);k++;}
+        }
+        centered("Raport aktualny do walki • możesz przegrupować drużynę.",550,540,17,DARK,true);
+    }
+    void contractPanel(){
+        hits.clear();rectangle(0,0,1100,650,0xd017352b);panel(114,77,872,502,0xfff3e5c4,0xffb58746);
+        text("KONTRAKTY KARAWANY",140,116,26,DARK,true);
+        button("Zamknij",835,89,125,43,true,false,()->{contractOpen=false;focus=-1;invalidate();});
+        wrap("Wybierz jedno opcjonalne zlecenie. Wpłacasz stawkę, a po zwycięstwie otrzymasz wypłatę w kolejnej rundzie (limit 20 G). Przed walką możesz zrezygnować i odzyskać stawkę.",140,146,810,15,DARK,3);
+        List<Contract> options=g.contracts();
+        for(int i=0;i<options.size();i++){
+            Contract option=options.get(i);boolean active=g.contract==option,ready=option.ready(g);float y=208+i*102;
+            panel(140,y,820,92,active?0xffd7eac6:0xffe6d9bb,active?0xff548854:0xffad9465);
+            text(option.title,155,y+24,22,DARK,true);
+            wrap(option.description,155,y+47,535,15,DARK,2);
+            text((ready?"✓ Gotowe":"Warunek: "+Math.min(option.target,option.progress(g))+"/"+option.target)+"  •  stawka "+option.stake+" G  •  wypłata "+option.reward+" G",155,y+79,14,ready?0xff347642:0xff875b18,true);
+            button(active?"Wybrano":"Przyjmij",789,y+25,151,43,!active&&g.canChooseContract(option),active,()->{action(g.chooseContract(option));});
+        }
+        button("Anuluj kontrakt",140,521,250,42,g.contract!=null,false,()->action(g.cancelContract()));
+        centered(g.contract==null?"Bez zlecenia możesz walczyć normalnie.":"Wybrany: "+g.contract.title,551,546,15,DARK,true);
+        button("Wróć",798,521,162,42,true,true,()->{contractOpen=false;focus=-1;invalidate();});
+    }
     void formationMenu(){
         hits.clear();rectangle(0,0,1100,650,0xc717352b);panel(137,90,826,471,0xfff3e5c4,0xffb58746);
         text("WYBIERZ FORMACJĘ",162,128,26,DARK,true);
@@ -502,6 +552,7 @@ final class ArenaView extends View {
         centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+(g.mode==GameMode.ENDLESS?"":" / 10")+" • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
         wrap(g.phase==Run.Phase.RESULT?(g.rival()!=null&&g.lastOutcome>0?"Rywal pokonany! +2 G w następnej rundzie.":g.mode==GameMode.ENDLESS?"Bez końca • zagrożenie "+g.threat()+" • przygotuj następną rundę.":"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę."):(g.mode.title+" • "+g.score()+" pkt • "+(g.profileRecorded?"wynik zapisany":"wynik końcowy")),326,320,450,19,CREAM,2);
         if(g.battle!=null)button("RAPORT WALKI",326,355,448,42,true,false,()->{reportOpen=true;reportPage=0;focus=-1;invalidate();});
+        if(g.contract!=null)centered(g.phase==Run.Phase.RESULT?(g.contractReward()>0?"Kontrakt: +"+g.contractReward()+" G w następnej rundzie":"Kontrakt: stawka utracona"):"Kontrakt: wyprawa zakończona",550,486,15,g.contractReward()>0?GREEN:CREAM,true);
         if(tutorial!=null){button("ZAKOŃCZ TRENING",326,407,448,60,true,true,this::exitTutorial);return;}
         button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();action(g.nextRound());}else{menu=true;suspend();invalidate();}});
     }
@@ -582,7 +633,7 @@ final class ArenaView extends View {
         float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;int k=e.getActionMasked();
         if(k==MotionEvent.ACTION_DOWN){
             requestFocus();downX=x;downY=y;clearDrag();
-            if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&!formationOpen&&!rivalOpen&&itemDetailKind<0){
+            if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&!formationOpen&&!rivalOpen&&!contractOpen&&!scoutOpen&&itemDetailKind<0){
                 if(inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null&&tutorialDrag(it)){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}
                 else if(tutorial==null){int i=offerCard(x,y,true);if(i>=0){if(stashOpen&&g.stored(i)!=null)dragStored=i;else if(!stashOpen&&g.offers[i]!=null){dragOffer=i;dragRot=selectedOffer==i?offerRot:0;}}}
             }return true;

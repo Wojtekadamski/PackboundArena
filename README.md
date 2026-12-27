@@ -1,7 +1,9 @@
 # Packbound Arena
 Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera stworzenie, buduje drużynę do czterech stworzeń, kupuje i obraca przedmioty na siatce plecaka, wykorzystuje synergie, a następnie ogląda automatyczne starcia z AI. Inspiracją są mechaniki autobattlerów i gier przestrzennego ekwipunku, nie ich grafiki ani gotowy kod.
 
-## Grywalna alpha 0.9.0
+## Grywalna alpha 0.10.0
+- Zwiad za 1 G (2 G na trudnych poziomach): jednorazowe ujawnienie rzeczywistej drużyny, formacji, klas, statystyk i sprzętu przeciwnika na daną rundę. Przeciwnik pozostaje ten sam mimo odświeżeń sklepu, raport można ponownie otworzyć bez kosztu.
+- Kontrakty karawany co trzecią rundę: trzy deterministyczne opcjonalne wyzwania spośród dziewięciu (frakcje, ewolucje, synergie, aktywny sprzęt, crafting, pancerz i ryzykowny duet). Stawka 1–2 G, wypłata 4–6 G za wygraną w następnej rundzie z limitem 20 G; stawkę można odzyskać anulując lub zmieniając kontrakt przed walką. Wymagania są na bieżąco sprawdzane, magazyn i puste strefy nie liczą się.
 - 42 ilustrowane stworzenia i 24 odmienne zdolności. Trzy pozycje drużyny na start, od rundy 6 czwarta po zakupie rozbudowy za 8 G, rekrutacja, sprzedaż, zamiana miejsc i ewolucje (3 kopie = ranga 2, 5 kopii = ranga 3 z dodatkowym pancerzem i szybkością).
 - Interaktywny samouczek w menu: osiem kroków z prawdziwymi akcjami, niezależny od zapisu kampanii. Bestiariusz 6 frakcji po 7 stworzeń. Dwa różne stworzenia tej samej frakcji aktywują premię, trzy ją podwajają (HP, atak, osłona, szybkość, regeneracja lub pancerz).
 - 12 nowych stworzeń (po 2 na frakcję), zdolności oczyszczania, podpalenia, przyciągania ataków, leczenia z obrażeń, ogłuszenia i przebijania pancerza. Bestiariusz ma dwie strony na frakcję.
@@ -24,7 +26,7 @@ Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera 
 - Kombinacje: ogień + mróz = szok termiczny; trucizna + krwawienie = infekcja. Każda frakcja skraca jeden efekt; odtrutka, płaszcz termiczny i dzwon oczyszczenia zapewniają dodatkowe kontry. Ogłuszenie ma okres odporności po zadziałaniu. Otwórz EFEKTY I KONTRY z menu.
 - Taktyczne AI losuje styl (zbalansowany, frakcja, kontrola, ofensywa), wybiera jednostki i wyposażenie w ramach dostępnych poziomów i ograniczonego budżetu; wykorzystuje realne synergie sąsiedztwa.
 - Raport po walce: obrażenia HP, otrzymane obrażenia, leczenie, blok osłony, liczba efektów i kombinacji na drużynę i stworzenie; przewijalny stronami dziennik zdarzeń.
-- Zapis lokalny po każdej zaakceptowanej akcji, wznawianie gry i odtwarzanie niezakończonego starcia z tego samego ziarna. Zgodność z zapisami i trwającymi walkami z 0.1, 0.2, 0.3, 0.4, 0.5 i 0.6.
+- Zapis lokalny po każdej zaakceptowanej akcji, wznawianie gry i odtwarzanie niezakończonego starcia z tego samego ziarna. Zgodność z zapisami i trwającymi walkami z 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 i 0.9.
 - Oryginalna grafika areny i 42 stworzenia, ikony rodzajów przedmiotów oraz wektorowa ikona aplikacji. Bez wymogu konta lub internetu do samej gry.
 
 ## Uruchomienie
@@ -39,7 +41,7 @@ Na GitHub Actions znajdziesz APK debug po testach, a podpisane wydania są w [Re
 Oryginalne zasoby ImageGen: jasna arena karawany w leśnym miasteczku (1100×650 WebP), trzy atlasy stworzeń: 4×3, 6×3 i 4×3 (192 px na pole). Grafiki tworzone specjalnie dla gry, bez zapożyczonych assetów. 48 indywidualnie ilustrowanych przedmiotów (atlasy WebP 8×6 i 2×2, pole 144 px); interfejs i znaczniki rysowane natywnym Canvas.
 
 ## Następne etapy
-Dalsze rozszerzanie offline, zawartość, balans i wyzwania. Multiplayer odłożony., tryby rozgrywki, ewentualnie asynchroniczne pojedynki z drużynami graczy. Pierwsza wersja działa offline przeciwko AI – nie jest grą multiplayer.
+Dalsze rozszerzanie offline, zawartość, balans i wyzwania. Multiplayer odłożony. Gra działa offline przeciwko AI.
 
 
 

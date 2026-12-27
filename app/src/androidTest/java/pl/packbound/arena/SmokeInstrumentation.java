@@ -216,6 +216,26 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(g.team[1]==null||g.team[1].kind!=30||g.gold!=beforeDaily-5||g.modifier!=ChallengeModifier.INFLATION)throw new AssertionError("New creature and daily price");
             beforeDaily=g.gold;tap(140,596);g=checkpoint(Run.Phase.SHOP,4);if(g.gold!=beforeDaily-2)throw new AssertionError("Daily reroll");screenshot("38-daily-modifier");
             tap(1020,39);tap(820,545);if(!view.codexOpen)throw new AssertionError("New codex");tap(915,120);if(view.codexSheet!=1)throw new AssertionError("New creature page");screenshot("39-new-creatures");tap(990,62);
+            // Caravan contracts: escrow, unmet objective, cancel, actual recruit, paid scouting, locked enemy after refresh.
+            long contractSeed=1;for(;contractSeed<200;contractSeed++){Run probe=new Run(contractSeed);probe.round=3;if(probe.contracts().contains(Contract.ALLIANCE))break;}
+            Run caravan=new Run(contractSeed);caravan.pick(0);caravan.round=3;caravan.gold=20;caravan.offers[0]=new Run.Offer(true,8);
+            runOnMainSync(()->{view.g=caravan;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(475,97);if(!view.contractOpen)throw new AssertionError("Contract panel");
+            tap(865,255);g=checkpoint(Run.Phase.SHOP,3);if(g.contract!=Contract.ALLIANCE||g.gold!=19)throw new AssertionError("Contract stake");
+            screenshot("40-contract-unmet");tap(879,542);tap(460,596);if(!view.contractOpen)throw new AssertionError("Unmet contract battle guard");
+            tap(263,542);g=checkpoint(Run.Phase.SHOP,3);if(g.contract!=null||g.gold!=20)throw new AssertionError("Contract refund");
+            tap(879,542);tap(200,386);g=checkpoint(Run.Phase.SHOP,3);if(g.team[1]==null||!Contract.ALLIANCE.ready(g))throw new AssertionError("Recruit for objective");
+            tap(475,97);tap(865,255);g=checkpoint(Run.Phase.SHOP,3);if(g.contract!=Contract.ALLIANCE||!g.contract.ready(g))throw new AssertionError("Ready objective");
+            screenshot("41-contract-ready");tap(879,542);
+            int beforeScout=g.gold;tap(326,596);if(!view.scoutOpen||view.scouted!=null)throw new AssertionError("Scout confirmation");tap(550,455);
+            g=checkpoint(Run.Phase.SHOP,3);if(g.gold!=beforeScout-1||g.scoutSeed==0||view.scouted==null)throw new AssertionError("Scout payment");
+            long scoutSeed=g.scoutSeed;int enemyKind=view.scouted.team[0].kind;screenshot("42-scout-report");tap(920,115);tap(140,596);
+            g=checkpoint(Run.Phase.SHOP,3);if(g.scoutSeed!=scoutSeed)throw new AssertionError("Scout seed changed");
+            int afterReroll=g.gold;tap(326,596);g=checkpoint(Run.Phase.SHOP,3);if(view.scouted==null||view.scouted.team[0].kind!=enemyKind||g.gold!=afterReroll)throw new AssertionError("Scout reopening");
+            tap(920,115);tapNow(460,596);g=checkpoint(Run.Phase.BATTLE,3);
+            if(g.battleSeed!=scoutSeed||g.battle.kinds()[1][0]!=enemyKind)throw new AssertionError("Scout actual fight");
+            if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
+            if(view.g.phase==Run.Phase.RESULT){screenshot("43-contract-result");tap(550,435);g=checkpoint(Run.Phase.SHOP,4);if(g.contract!=null||g.scoutSeed!=0)throw new AssertionError("Round reset");}
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
