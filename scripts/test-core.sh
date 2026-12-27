@@ -3,8 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-javac -encoding UTF-8 -source 17 -target 17 -d "$out" $(find core/src/main/java -name '*.java') tests/CoreTest.java tests/CraftingTest.java tests/CreatureTest.java
+javac -encoding UTF-8 -source 17 -target 17 -d "$out" $(find core/src/main/java -name '*.java') tests/CoreTest.java tests/CraftingTest.java tests/CreatureTest.java tests/TacticalTest.java
 java -cp "$out" pl.packbound.arena.CoreTest
 java -cp "$out" pl.packbound.arena.CraftingTest
 
 java -cp "$out" pl.packbound.arena.CreatureTest
+
+
+java -cp "$out" pl.packbound.arena.TacticalTest

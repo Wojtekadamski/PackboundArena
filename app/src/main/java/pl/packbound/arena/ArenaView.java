@@ -11,11 +11,11 @@ final class ArenaView extends View {
     static final float BX=618,BY=146,CELL=70;
     final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
     Run g,previousGame;Tutorial tutorial;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
-    boolean dragged,recipesOpen,codexOpen;int codexPage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
+    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen;int codexPage,reportPage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
     void suspend(){if(g!=null&&tutorial==null)host.store(g);}
-    void back(){if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void back(){if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
     void changed(){focus=-1;if(tutorial!=null){tutorial.sync();invalidate();return;}if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
     void startTutorial(){previousGame=g;tutorial=new Tutorial();g=tutorial.run;menu=false;resetSelection();resetAnimation();invalidate();}
     void exitTutorial(){if(tutorial!=null){tutorial=null;g=previousGame;previousGame=null;menu=true;resetSelection();invalidate();}}
@@ -51,7 +51,7 @@ final class ArenaView extends View {
         button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
     }
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
-        if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
         if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
     }
     void main(){
@@ -64,8 +64,9 @@ final class ArenaView extends View {
         button("NOWA ROZGRYWKA",64,412,422,56,true,false,()->host.newRun(()->{g=new Run(System.nanoTime());menu=false;resetSelection();changed();}));
         button("SAMOUCZEK",64,480,205,46,true,true,this::startTutorial);
         button("AKTUALIZACJE",280,480,206,46,true,false,host::checkUpdates);
-        text("Offline • alpha 0.3.0",64,548,15,MUTED,false);
-        button("BESTIARIUSZ • 30",680,520,320,54,true,false,()->{codexOpen=true;codexPage=0;focus=-1;invalidate();});
+        text("Offline • alpha 0.4.0",64,548,15,MUTED,false);
+        button("BESTIARIUSZ • 30",680,510,320,49,true,false,()->{codexOpen=true;codexPage=0;focus=-1;invalidate();});
+        button("EFEKTY I KONTRY",680,572,320,47,true,false,()->{guideOpen=true;focus=-1;invalidate();});
     }
     void codex(){
         rectangle(0,0,1100,650,0xcd15392e);
@@ -85,7 +86,23 @@ final class ArenaView extends View {
         }
         for(int i=0;i<Faction.values().length;i++){int index=i;button(Faction.values()[i].title,43+i*168,538,158,53,true,i==codexPage,()->{codexPage=index;focus=-1;invalidate();});}
     }
-    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;craftIndex=0;recipesOpen=false;}
+    void statusGuide(){
+        rectangle(0,0,1100,650,0xd015392e);panel(24,22,1052,608,0xfff0e2bf,0xffac854c);
+        text("EFEKTY I KONTRY",45,65,30,DARK,true);
+        button("Zamknij",930,40,120,43,true,false,()->{guideOpen=false;invalidate();});
+        BattleEngine.Status[] statuses=BattleEngine.Status.values();String[] counter={"Puszcza • Odtrutka","Żar • Płaszcz termiczny","Fala • Odtrutka","Wiatr • odporność po ogłuszeniu","Runy • Płaszcz termiczny","Kuźnia"};
+        for(int i=0;i<statuses.length;i++){
+            BattleEngine.Status st=statuses[i];float x=43+(i%2)*506,y=91+(i/2)*125;
+            panel(x,y,492,113,0xffe6ebd0,0xff9aa778);round(x+12,y+12,66,33,8,st.color);text(st.shortName,x+22,y+35,17,DARK,true);
+            text(st.title,x+89,y+34,22,DARK,true);wrap(st.description,x+14,y+60,464,16,DARK,2);
+            text("Skraca efekt: "+counter[i],x+14,y+98,15,0xff437744,true);
+        }
+        panel(43,474,1000,133,0xffdce7cf,0xffa88953);
+        text("KOMBINACJE",60,504,20,DARK,true);
+        wrap("Ogień + mróz = szok termiczny (4 obrażenia, osłona chroni). Trucizna + krwawienie = infekcja (3 HP, omija osłonę). Kombinacja zużywa oba efekty.",60,530,963,16,DARK,2);
+        wrap("Dzwon oczyszczenia usuwa jeden negatywny efekt co 3 akcje. Osłona, leczenie i regeneracja nadal działają podczas walki.",60,578,963,16,DARK,2);
+    }
+    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;}
     void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
     void pick(){
         header();panel(30,90,1040,54,0xec205748,0xff9fbda4);centered("Wybierz pierwszego towarzysza",550,125,27,CREAM,true);
@@ -206,6 +223,12 @@ final class ArenaView extends View {
             art.creature(c,id,x,y,168,side==1,hp<=0);
             round(x-66,428,132,71,8,0xe71a473a);centered(CREATURES.get(id).name()+" ★"+g.battle.ranks()[side][i],x,448,15,CREAM,true);
             bar(x-57,455,114,12,hp,max,hp>0?GREEN:RED);centered(hp+" / "+max+" HP",x,485,14,CREAM,true);
+            int mask=fr.effects()[side][i],nEffects=Integer.bitCount(mask),index=0;
+            for(BattleEngine.Status status:BattleEngine.Status.values())if((mask&status.bit())!=0){
+                float sx=x-nEffects*11.5f+index++*23;round(sx,183,22,23,4,status.color);text(status.shortName,sx+1,199,11,DARK,true);
+                hit(sx-2,180,24,26,()->host.notice(status.title+": "+status.description));
+            }
+            if(anim&&fr.targetSide()==side&&fr.target()==i&&fr.blocked()>0)text("Osłona "+fr.blocked(),x-31,221,13,0xff9adcf4,true);
             if(anim&&fr.targetSide()==side&&fr.target()==i&&fr.damage()!=0){text((fr.damage()>0?"−":"+")+Math.abs(fr.damage()),x-15,240,30,fr.damage()>0?RED:GREEN,true);}
         }
     }
@@ -223,8 +246,49 @@ final class ArenaView extends View {
         String title=g.phase==Run.Phase.WON?"MISTRZ ARENY!":g.phase==Run.Phase.LOST?"KONIEC WYPRAWY":g.lastOutcome>0?"ZWYCIĘSTWO!":g.lastOutcome<0?"PORAŻKA":"REMIS";
         centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+" / 10 • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
         wrap(g.phase==Run.Phase.RESULT?"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę.":"Nowa wyprawa to nowy plecak i inne kombinacje.",326,320,450,19,CREAM,3);
+        if(g.battle!=null)button("RAPORT WALKI",326,355,448,42,true,false,()->{reportOpen=true;reportPage=0;focus=-1;invalidate();});
         if(tutorial!=null){button("ZAKOŃCZ TRENING",326,407,448,60,true,true,this::exitTutorial);return;}
         button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();action(g.nextRound());}else{menu=true;suspend();invalidate();}});
+    }
+    void report(){
+        if(g==null||g.battle==null){reportOpen=false;return;}
+        BattleReport result=BattleReport.of(g.battle);
+        rectangle(0,0,1100,650,0xe015392e);panel(24,22,1052,608,0xfff0e2bf,0xffac854c);
+        text("RAPORT WALKI • "+result.ticks+" tyknięć",45,64,28,DARK,true);
+        button("Efekty",800,40,120,43,true,false,()->{guideOpen=true;invalidate();});
+        button("Zamknij",930,40,120,43,true,false,()->{reportOpen=false;invalidate();});
+        int perPage=11,pages=(result.log.size()+perPage-1)/perPage;
+        if(reportPage==0){
+            for(int side=0;side<2;side++){
+                float x=42+side*508;BattleReport.Totals total=result.sides[side];
+                panel(x,90,494,94,side==0?0xffdbead1:0xffebd8c6,0xffa88953);
+                text(side==0?"TWOJA DRUŻYNA":"PRZECIWNIK",x+12,114,19,DARK,true);
+                text("DMG "+total.damage()+"   OTRZ. "+total.received()+"   LECZ. "+total.healing()+"   BLOK "+total.blocked(),x+12,140,17,DARK,true);
+                text("Efekty "+total.effects()+" • Kombinacje "+total.combos(),x+12,164,15,DARK,false);
+                for(int i=0;i<Run.SLOTS;i++){int id=g.battle.kinds()[side][i];if(id<0)continue;float y=193+i*105;BattleReport.Totals stats=result.units[side][i];
+                    panel(x,y,494,96,0xffe6ebd0,0xff9aa778);art.creature(c,id,x+49,y+49,80,side==1,false);
+                    text(CREATURES.get(id).name()+" ★"+g.battle.ranks()[side][i],x+94,y+24,18,DARK,true);
+                    text("DMG "+stats.damage()+" • OTRZ. "+stats.received()+" • LECZ. "+stats.healing()+" • BLOK "+stats.blocked(),x+94,y+49,15,DARK,false);
+                    text("Efekty "+stats.effects()+" • Kombinacje "+stats.combos(),x+94,y+74,15,0xff437744,true);
+                }
+            }
+            text("DMG: utracone HP wroga • BLOK: obrażenia przejęte przez osłonę (od 0.4).",45,528,15,DARK,false);
+        }else{
+            int from=(reportPage-1)*perPage,to=Math.min(result.log.size(),from+perPage);
+            text("TYK",48,112,15,DARK,true);text("ZDARZENIE",112,112,15,DARK,true);text("HP / OSŁONA",850,112,15,DARK,true);
+            for(int j=from;j<to;j++){BattleEngine.Frame fr=result.log.get(j);float y=124+(j-from)*35;
+                round(43,y,1000,31,5,j%2==0?0xffe7e9d1:0xffeee0c1);
+                int color=fr.event()==BattleEngine.Event.COMBO?0xff9b5427:fr.side()==0?0xff347642:fr.side()==1?0xff9a5037:DARK;
+                text(""+fr.tick(),48,y+21,15,DARK,true);
+                text(fr.message(),112,y+21,17,color,true);
+                if(fr.damage()!=0||fr.blocked()>0)text((fr.damage()<0?"+":fr.damage()>0?"−":"")+Math.abs(fr.damage())+" HP • "+fr.blocked()+" BLOK",849,y+21,15,DARK,true);
+            }
+        }
+        button("Podsumowanie",45,555,220,50,reportPage!=0,reportPage==0,()->{reportPage=0;invalidate();});
+        button("‹",280,555,100,50,reportPage>1,false,()->{reportPage--;invalidate();});
+        centered(reportPage==0?"Statystyki stw.":"Dziennik "+reportPage+"/"+pages,550,585,20,DARK,true);
+        button("›",720,555,100,50,reportPage>0&&reportPage<pages,false,()->{reportPage++;invalidate();});
+        button("Dziennik",835,555,207,50,reportPage==0,reportPage>0,()->{reportPage=1;invalidate();});
     }
     boolean tutorialDrag(Run.Placed item){return tutorial==null||tutorial.step==Tutorial.Step.MOVE_RUNE&&item.kind==4;}
     void highlight(float x,float y,float w,float h){outline(x,y,w,h,7,GOLD,5);}
@@ -262,5 +326,6 @@ final class ArenaView extends View {
     @Override public boolean onKeyDown(int key,KeyEvent e){if(hits.isEmpty())return super.onKeyDown(key,e);
         switch(key){case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_DPAD_DOWN:focus=(focus+1)%hits.size();invalidate();return true;case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_DPAD_UP:focus=Math.floorMod(focus-1,hits.size());invalidate();return true;case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:if(focus>=0&&focus<hits.size())hits.get(focus).action().run();return true;case KeyEvent.KEYCODE_BUTTON_B:back();return true;default:return super.onKeyDown(key,e);}}
 }
+
 
 

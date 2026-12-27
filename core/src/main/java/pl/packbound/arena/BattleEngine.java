@@ -5,7 +5,23 @@ import static pl.packbound.arena.Catalog.*;
 
 public final class BattleEngine {
     private BattleEngine(){}
-    public record Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields){}
+    public record Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields,int[][] effects,int blocked,Event event){
+        public Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields){
+            this(tick,side,actor,targetSide,target,message,damage,hp,shields,new int[2][Run.SLOTS],0,Event.NORMAL);
+        }
+    }
+    public enum Event { NORMAL, HIT, HEAL, STATUS, DOT, COMBO, CLEANSE, DEFEND }
+    public enum Status {
+        POISON("TRU","Trucizna","1 HP na tyknięcie, omija pancerz i osłonę",0xff8ad975),
+        BURN("OG","Podpalenie","2 obrażenia co 2 tyknięcia; osłona chroni",0xffff9d53),
+        BLEED("KR","Krwawienie","2 HP co 2 tyknięcia, omija osłonę",0xffec6c79),
+        STUN("ST","Ogłuszenie","Opóźnia akcję; po nim czasowa odporność",0xfff9d56d),
+        FREEZE("MR","Zamrożenie","Opóźnia atak i wydłuża odnowienie",0xff9adcf4),
+        MARK("OS","Osłabienie","Pancerz niższy o 2 na czas efektu",0xffc7a6ed);
+        public final String shortName,title,description;public final int color;
+        Status(String shortName,String title,String description,int color){this.shortName=shortName;this.title=title;this.description=description;this.color=color;}
+        public int bit(){return 1<<ordinal();}
+    }
     public record Result(int outcome,int[][] kinds,int[][] ranks,int[][] maxHp,List<Frame> frames){}
     private static final class Fighter {
         final int kind,rank,maxHp,attack,armor,cooldown,regen,burn,frost;final Ability ability;
@@ -21,13 +37,14 @@ public final class BattleEngine {
     }
     private static int[][] current(Fighter[][] f,boolean shield){int[][] a=new int[2][Run.SLOTS];for(int i=0;i<2;i++)for(int j=0;j<Run.SLOTS;j++)if(f[i][j]!=null)a[i][j]=shield?f[i][j].shield:f[i][j].hp;return a;}
     private static void frame(ArrayList<Frame> f,int tick,int side,int actor,int ts,int target,String msg,int dmg,Fighter[][] units){f.add(new Frame(tick,side,actor,ts,target,msg,dmg,current(units,false),current(units,true)));}
-    public static Run opponent(int round,long seed){return opponent(round,seed,3);}
+    public static Run opponent(int round,long seed){return opponent(round,seed,4);}
     static Run opponent(int round,long seed,int rules){
+        if(rules>=4)return TacticalAI.opponent(round,seed);
         Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;if(rules>=2)r.rows=round>=9?7:round>=5?6:5;
         int count=round<3?1+round/2:Math.min(3,2+(round>=5?1:0));
         for(int i=0;i<count;i++){List<Integer> pool=creaturePool(round,rules);r.team[i]=new Run.Unit(pool.get(r.random(pool.size())));r.team[i].copies=Math.min(5,1+Math.max(0,(round-3)/3)*2);}
         int n=Math.min(10,round+1);
-        for(int j=0;j<n;j++){int tier=Math.min(3,1+(round-1)/5);ArrayList<Integer> valid=new ArrayList<>();for(int k=0;k<(rules==1?LEGACY_ITEM_COUNT:ITEMS.size());k++)if(ITEMS.get(k).tier()<=tier&&!craftOnly(k))valid.add(k);
+        for(int j=0;j<n;j++){int tier=Math.min(3,1+(round-1)/5);ArrayList<Integer> valid=new ArrayList<>();for(int k=0;k<(rules==1?LEGACY_ITEM_COUNT:V3_ITEM_COUNT);k++)if(ITEMS.get(k).tier()<=tier&&!craftOnly(k))valid.add(k);
             int kind=valid.get(r.random(valid.size()));int owner=r.random(count);int[] pos=null;
             for(int rot=0;rot<4&&pos==null;rot++)for(int x=owner*2;x<owner*2+2&&pos==null;x++)for(int y=0;y<r.rows;y++)if(r.canPlace(kind,x,y,rot,-1)){pos=new int[]{x,y,rot};break;}
             if(pos!=null)r.pack.add(new Run.Placed(r.nextUid++,kind,pos[0],pos[1],pos[2]));
@@ -38,6 +55,7 @@ public final class BattleEngine {
     }
     public static Result fight(Run player,Run opponent,long seed){return fight(player,opponent,seed,player.battleRules);}
     static Result fight(Run player,Run opponent,long seed,int rules){
+        if(rules>=4)return TacticalBattle.fight(player,opponent,seed);
         Fighter[][] f=new Fighter[2][Run.SLOTS];int[][] kinds=new int[2][Run.SLOTS],ranks=new int[2][Run.SLOTS],max=new int[2][Run.SLOTS];
         Run[] sides={player,opponent};for(int side=0;side<2;side++)for(int i=0;i<Run.SLOTS;i++){Run.Unit u=sides[side].team[i];kinds[side][i]=-1;if(u!=null){Fighter v=new Fighter(u,sides[side].stats(i,rules));f[side][i]=v;kinds[side][i]=v.kind;ranks[side][i]=v.rank;max[side][i]=v.maxHp;}}
         for(int side=0;side<2;side++)for(Fighter v:f[side])if(v!=null&&v.ability==Ability.GUARD)for(Fighter ally:f[side])if(ally!=null)ally.shield+=3*v.rank;
@@ -83,5 +101,6 @@ public final class BattleEngine {
         return new Result(outcome,kinds,ranks,max,Collections.unmodifiableList(frames));
     }
 }
+
 
 

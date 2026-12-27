@@ -46,6 +46,12 @@ public final class SmokeInstrumentation extends Instrumentation {
             screenshot("05-battle");
             if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);
             waitForIdleSync();checkpoint(Run.Phase.RESULT,1);screenshot("06-result");
+            tap(550,376);if(!view.reportOpen||view.reportPage!=0)throw new AssertionError("Battle report");
+            screenshot("15-combat-report");
+            tap(910,580);if(view.reportPage!=1)throw new AssertionError("Battle journal");screenshot("16-journal");
+            tap(860,61);if(!view.guideOpen)throw new AssertionError("Status guide");screenshot("17-status-guide");
+            tap(990,61);if(view.guideOpen||!view.reportOpen)throw new AssertionError("Guide returns to report");
+            tap(990,61);if(view.reportOpen)throw new AssertionError("Report close");
             tap(550,435);checkpoint(Run.Phase.SHOP,2);
             runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);checkpoint(Run.Phase.SHOP,2);screenshot("07-round-two-resume");
             // Controlled shop fixture: uses actual purchase, recipe overlay, craft and expanded-row gestures.
@@ -81,5 +87,6 @@ public final class SmokeInstrumentation extends Instrumentation {
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
 
 
