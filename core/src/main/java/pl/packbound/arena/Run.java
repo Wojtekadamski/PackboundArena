@@ -4,7 +4,7 @@ import java.util.*;
 import static pl.packbound.arena.Catalog.*;
 
 public final class Run {
-    public static final int COLS=6,ROWS=5,SLOTS=3,OFFERS=4,MAX_ROUNDS=16,WIN_TARGET=10;
+    public static final int COLS=6,ROWS=5,MAX_ROWS=7,SLOTS=3,OFFERS=4,MAX_ROUNDS=16,WIN_TARGET=10;
     public enum Phase { PICK, SHOP, BATTLE, RESULT, WON, LOST }
     public static final class Unit {
         public final int kind;public int copies=1;
@@ -25,12 +25,13 @@ public final class Run {
         public int price(){return creature?CREATURES.get(kind).cost():ITEMS.get(kind).cost();}
         public String title(){return creature?CREATURES.get(kind).name():ITEMS.get(kind).name();}
     }
-    public record Stats(int hp,int attack,int armor,int cooldown,int synergy){}
+    public record Stats(int hp,int attack,int armor,int cooldown,int synergy,int guard,int regeneration,int burn,int frost){}
+    public record CraftOption(int firstUid,int secondUid,Recipe recipe,int x,int y,int rot){}
     public final Unit[] team=new Unit[SLOTS];
     public final ArrayList<Placed> pack=new ArrayList<>();
     public final Offer[] offers=new Offer[OFFERS];
     public Phase phase=Phase.PICK;public int round=1,gold=10,hearts=5,wins,losses,draws,nextUid=1;public long rng,battleSeed;
-    public int lastOutcome;public BattleEngine.Result battle;
+    public int lastOutcome,rows=ROWS,battleRules=2,craftCount;public BattleEngine.Result battle;
     public Run(long seed){rng=seed==0?0x4f4f3e19acde1245L:seed;}
     int random(int bound){long x=rng;x^=x<<13;x^=x>>>7;x^=x<<17;rng=x;int r=(int)(x%bound);return r<0?r+bound:r;}
     long nextSeed(){random(Integer.MAX_VALUE);return rng;}
@@ -45,28 +46,70 @@ public final class Run {
     public Placed byId(int uid){for(Placed p:pack)if(p.uid==uid)return p;return null;}
     public boolean canPlace(int kind,int x,int y,int rot,int ignore){
         if(kind<0||kind>=ITEMS.size())return false;
-        for(int[] c:shape(kind,rot)){int a=x+c[0],b=y+c[1];if(a<0||a>=COLS||b<0||b>=ROWS)return false;Placed occupant=itemAt(a,b);if(occupant!=null&&occupant.uid!=ignore)return false;}return true;
+        for(int[] c:shape(kind,rot)){int a=x+c[0],b=y+c[1];if(a<0||a>=COLS||b<0||b>=rows)return false;Placed occupant=itemAt(a,b);if(occupant!=null&&occupant.uid!=ignore)return false;}return true;
     }
     int[] firstFit(int kind){
-        for(int rot=0;rot<4;rot++)for(int x=0;x<COLS;x++)for(int y=0;y<ROWS;y++)if(canPlace(kind,x,y,rot,-1))return new int[]{x,y,rot};return null;
+        for(int rot=0;rot<4;rot++)for(int x=0;x<COLS;x++)for(int y=0;y<rows;y++)if(canPlace(kind,x,y,rot,-1))return new int[]{x,y,rot};return null;
     }
     public boolean move(int uid,int x,int y,int rot){if(phase!=Phase.SHOP)return false;Placed p=byId(uid);if(p==null||!canPlace(p.kind,x,y,rot,p.uid))return false;p.x=x;p.y=y;p.rot=Math.floorMod(rot,4);return true;}
     public boolean rotate(int uid){Placed p=byId(uid);if(p==null)return false;for(int[] d:new int[][]{{0,0},{-1,0},{0,-1},{1,0},{0,1}})if(move(uid,p.x+d[0],p.y+d[1],p.rot+1))return true;return false;}
     public boolean adjacent(Placed a,Placed b){
         if(a.uid==b.uid)return false;for(int[] c:a.cells())for(int[] d:b.cells())if(Math.abs(a.x+c[0]-b.x-d[0])+Math.abs(a.y+c[1]-b.y-d[1])==1)return true;return false;
     }
-    public int synergy(Placed a){Kind kind=a.def().kind();int count=0;if(kind!=Kind.ARCANE&&kind!=Kind.HERB)return 0;
-        for(Placed b:pack)if(adjacent(a,b)&&(kind==Kind.ARCANE&&b.def().kind()==Kind.BLADE||kind==Kind.HERB&&b.def().kind()==Kind.FOOD))count++;return Math.min(3,count);}
-    public Stats stats(int slot){
-        Unit u=team[slot];if(u==null)return new Stats(0,0,0,0,0);Creature d=u.def();int rank=u.rank(),hp=d.hp()+(rank-1)*6,atk=d.attack()+(rank-1)*2,armor=d.armor(),cd=d.cooldown(),syn=0;
-        for(Placed p:pack)if(p.owner()==slot){Item i=p.def();hp+=i.hp();atk+=i.attack();armor+=i.armor();cd-=i.speed();int n=synergy(p);syn+=n;if(i.kind()==Kind.ARCANE)atk+=n*2;if(i.kind()==Kind.HERB)hp+=n*2;}
-        return new Stats(hp,atk,Math.min(12,armor),Math.max(2,cd),syn);
+    public int synergy(Placed a){return synergy(a,2);}
+    int synergy(Placed a,int rules){
+        Kind kind=a.def().kind();int count=0;
+        for(Placed b:pack)if(adjacent(a,b)){
+            Kind other=b.def().kind();
+            if(kind==Kind.ARCANE&&other==Kind.BLADE||kind==Kind.HERB&&other==Kind.FOOD
+                ||rules>=2&&(kind==Kind.TOOL&&other==Kind.BLADE||kind==Kind.SHIELD&&other==Kind.TOOL||kind==Kind.FOOD&&other==Kind.SHIELD))count++;
+        }
+        return Math.min(kind==Kind.ARCANE||kind==Kind.HERB?3:1,count);
+    }
+    public Stats stats(int slot){return stats(slot,2);}
+    Stats stats(int slot,int rules){
+        Unit u=team[slot];if(u==null)return new Stats(0,0,0,0,0,0,0,0,0);
+        Creature d=u.def();int rank=u.rank(),hp=d.hp()+(rank-1)*6,atk=d.attack()+(rank-1)*2,armor=d.armor(),cd=d.cooldown(),syn=0,guard=0,regen=0,burn=0,frost=0;
+        for(Placed p:pack)if(p.owner()==slot){Item i=p.def();hp+=i.hp();atk+=i.attack();armor+=i.armor();cd-=i.speed();int n=synergy(p,rules);syn+=n;
+            if(i.kind()==Kind.ARCANE)atk+=n*2;if(i.kind()==Kind.HERB)hp+=n*2;
+            if(rules>=2){if(i.kind()==Kind.TOOL)cd-=n;if(i.kind()==Kind.SHIELD)armor+=n;if(i.kind()==Kind.FOOD)hp+=2*n;
+                switch(p.kind){case 18:burn+=2;break;case 19:guard+=4;break;case 20:regen+=2;break;case 22:guard+=6;break;case 23:regen+=4;break;case 24:frost++;break;case 26:burn+=3;regen+=2;break;case 27:guard+=5;regen+=3;break;}
+            }
+        }
+        return new Stats(hp,atk,Math.min(12,armor),Math.max(2,cd),syn,Math.min(18,guard),Math.min(6,regen),Math.min(4,burn),Math.min(2,frost));
+    }
+    public int expansionCost(){return rows==ROWS?6:9;}
+    public int expansionRound(){return rows==ROWS?2:5;}
+    public boolean canExpand(){return phase==Phase.SHOP&&rows<MAX_ROWS&&round>=expansionRound()&&gold>=expansionCost();}
+    public boolean expand(){if(!canExpand())return false;gold-=expansionCost();rows++;return true;}
+    private boolean craftFits(int kind,int x,int y,int rot,int a,int b){
+        for(int[] cell:shape(kind,rot)){int tx=x+cell[0],ty=y+cell[1];if(tx<0||tx>=COLS||ty<0||ty>=rows)return false;
+            Placed p=itemAt(tx,ty);if(p!=null&&p.uid!=a&&p.uid!=b)return false;}
+        return true;
+    }
+    private CraftOption getCraft(Placed a,Placed b){
+        if(a==null||b==null||a.uid==b.uid||!adjacent(a,b))return null;Recipe r=recipe(a.kind,b.kind);if(r==null)return null;
+        for(Placed p:new Placed[]{a,b})for(int rot=0;rot<4;rot++)if(craftFits(r.result(),p.x,p.y,rot,a.uid,b.uid))return new CraftOption(a.uid,b.uid,r,p.x,p.y,rot);
+        // Prefer original owner; every other free area is considered afterwards.
+        for(int pass=0;pass<2;pass++)for(int x=0;x<COLS;x++)if(pass==1||x/2==a.owner())for(int y=0;y<rows;y++)for(int rot=0;rot<4;rot++)
+            if(craftFits(r.result(),x,y,rot,a.uid,b.uid))return new CraftOption(a.uid,b.uid,r,x,y,rot);
+        return null;
+    }
+    public List<CraftOption> craftOptions(int uid){
+        ArrayList<CraftOption> result=new ArrayList<>();Placed a=byId(uid);if(a==null||phase!=Phase.SHOP)return result;
+        for(Placed b:pack){CraftOption c=getCraft(a,b);if(c!=null)result.add(c);}return result;
+    }
+    public boolean craft(int firstUid,int secondUid){
+        if(phase!=Phase.SHOP)return false;Placed a=byId(firstUid),b=byId(secondUid);CraftOption c=getCraft(a,b);
+        if(c==null||gold<c.recipe().fee())return false;
+        // Atomic transaction: placement and gold checked before changing inventory.
+        gold-=c.recipe().fee();pack.remove(a);pack.remove(b);pack.add(new Placed(nextUid++,c.recipe().result(),c.x(),c.y(),c.rot()));craftCount++;return true;
     }
     void fillOffers(boolean preserve){
         int tier=Math.min(3,1+(round-1)/4);
         for(int i=0;i<OFFERS;i++){if(preserve&&offers[i]!=null&&offers[i].frozen)continue;
             if(i<2){int max=round<3?6:round<6?10:CREATURES.size();offers[i]=new Offer(true,random(max));}
-            else{ArrayList<Integer> ids=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(ITEMS.get(k).tier()<=tier)ids.add(k);offers[i]=new Offer(false,ids.get(random(ids.size())));}
+            else{ArrayList<Integer> ids=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(!craftOnly(k)&&ITEMS.get(k).tier()<=tier)ids.add(k);offers[i]=new Offer(false,ids.get(random(ids.size())));}
         }
     }
     public boolean reroll(){if(phase!=Phase.SHOP||gold<1)return false;gold--;fillOffers(true);return true;}
@@ -83,12 +126,13 @@ public final class Run {
     public boolean sellUnit(int slot){if(phase!=Phase.SHOP||slot<0||slot>=SLOTS||team[slot]==null||units()<=1)return false;gold+=Math.max(1,team[slot].def().cost()*team[slot].copies/2);team[slot]=null;return true;}
     public boolean sellItem(int uid){if(phase!=Phase.SHOP)return false;Placed p=byId(uid);if(p==null)return false;gold+=Math.max(1,p.def().cost()/2);pack.remove(p);return true;}
     public boolean startBattle(){
-        if(phase!=Phase.SHOP||units()==0)return false;battleSeed=nextSeed();battle=BattleEngine.fight(this,battleSeed);phase=Phase.BATTLE;return true;
+        if(phase!=Phase.SHOP||units()==0)return false;battleSeed=nextSeed();battleRules=2;battle=BattleEngine.fight(this,battleSeed);phase=Phase.BATTLE;return true;
     }
     public boolean resolveBattle(){
         if(phase!=Phase.BATTLE||battleSeed==0)return false;if(battle==null)battle=BattleEngine.fight(this,battleSeed);
         lastOutcome=battle.outcome();if(lastOutcome>0)wins++;else if(lastOutcome<0){losses++;hearts=Math.max(0,hearts-1);}else draws++;
         if(wins>=WIN_TARGET)phase=Phase.WON;else if(hearts==0||round>=MAX_ROUNDS)phase=Phase.LOST;else phase=Phase.RESULT;return true;
     }
-    public boolean nextRound(){if(phase!=Phase.RESULT)return false;round++;gold=Math.min(20,gold+8+(lastOutcome>0?1:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;return true;}
+    public boolean nextRound(){if(phase!=Phase.RESULT)return false;round++;gold=Math.min(20,gold+8+(lastOutcome>0?1:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=2;return true;}
 }
+

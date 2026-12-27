@@ -10,12 +10,12 @@ final class ArenaView extends View {
     private static final int CREAM=0xfffff2ce,TEAL=0xff1d5749,DARK=0xff163930,GOLD=0xffffc65e,MUTED=0xffc7d9c9,RED=0xffd76c58,GREEN=0xff8dde93;
     static final float BX=618,BY=146,CELL=70;
     final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
-    Run g;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1;
-    boolean dragged;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
+    Run g;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
+    boolean dragged,recipesOpen;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
     void suspend(){if(g!=null)host.store(g);}
-    void back(){if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void back(){if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
     void changed(){focus=-1;if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
     void action(boolean ok){if(ok)changed();else host.notice("Ta akcja jest teraz niedostępna.");}
     void rectangle(float x,float y,float w,float h,int color){p.setColor(color);c.drawRect(x,y,x+w,y+h,p);}
@@ -42,7 +42,7 @@ final class ArenaView extends View {
         button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
     }
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
-        if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->shop();case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();}case BATTLE->battle();case RESULT,WON,LOST->result();}
         if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
     }
     void main(){
@@ -54,9 +54,9 @@ final class ArenaView extends View {
         button("KONTYNUUJ",64,345,422,56,host.hasSave(),true,()->{try{g=host.load();menu=false;resetSelection();resetAnimation();changed();}catch(Exception e){host.notice("Nie można odczytać zapisu.");}});
         button("NOWA ROZGRYWKA",64,412,422,56,true,false,()->host.newRun(()->{g=new Run(System.nanoTime());menu=false;resetSelection();changed();}));
         button("AKTUALIZACJE",64,480,422,46,true,false,host::checkUpdates);
-        text("Offline • alpha 0.1.0",64,548,15,MUTED,false);
+        text("Offline • alpha 0.2.0",64,548,15,MUTED,false);
     }
-    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;}
+    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;craftIndex=0;recipesOpen=false;}
     void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
     void pick(){
         header();panel(30,90,1040,54,0xec205748,0xff9fbda4);centered("Wybierz pierwszego towarzysza",550,125,27,CREAM,true);
@@ -68,9 +68,11 @@ final class ArenaView extends View {
             button("WYBIERZ",x+17,519,301,47,true,true,()->action(g.pick(kind)));
         }
     }
-    int cellX(float x){return (int)Math.floor((x-BX)/CELL);}
-    int cellY(float y){return (int)Math.floor((y-BY)/CELL);}
-    boolean inPack(float x,float y){return x>=BX&&x<BX+Run.COLS*CELL&&y>=BY&&y<BY+Run.ROWS*CELL;}
+    float cellSize(){return Math.min(CELL,350f/g.rows);}
+    float packLeft(){return BX+(Run.COLS*CELL-Run.COLS*cellSize())*.5f;}
+    int cellX(float x){return (int)Math.floor((x-packLeft())/cellSize());}
+    int cellY(float y){return (int)Math.floor((y-BY)/cellSize());}
+    boolean inPack(float x,float y){return g!=null&&x>=packLeft()&&x<packLeft()+Run.COLS*cellSize()&&y>=BY&&y<BY+g.rows*cellSize();}
     void shop(){
         rectangle(0,76,1100,574,0x9b14392f);header();
         panel(20,81,535,163,0xeaf0e7ce,0xffa88953);text("DRUŻYNA   •   kolejność od przodu",32,104,17,DARK,true);
@@ -86,33 +88,78 @@ final class ArenaView extends View {
             text(stat,x+87,y+59,13,DARK,false);
             button(o.frozen?"Zamroż.":"Zamroź",x+8,y+80,92,32,true,false,()->action(g.freeze(idx)));
             button("Kup • "+cost+" G",x+106,y+80,131,32,g.gold>=cost,true,()->action(g.buy(idx)));
-            hit(x+80,y+8,154,65,()->host.notice(o.creature?CREATURES.get(o.kind).description():ITEMS.get(o.kind).description()));
+            hit(x+80,y+8,154,65,()->host.notice(o.creature?CREATURES.get(o.kind).description():itemInfo(ITEMS.get(o.kind))));
         }
         button("Odśwież • 1 G",20,568,244,56,g.gold>0,false,()->action(g.reroll()));
         button("WALCZ",274,568,281,56,g.units()>0,true,()->{if(g.startBattle()){resetSelection();resetAnimation();changed();}});
         pack();
     }
+    String itemInfo(Item i){return i.description()+switch(i.kind()){
+        case TOOL->" • sąsiad z bronią: −1 czasu";
+        case SHIELD->" • sąsiad z narzędziem: +1 pancerza";
+        case FOOD->" • sąsiad z tarczą: +2 HP";
+        default->"";
+    };}
     void pack(){
-        panel(567,81,513,543,0xf0f1e4c4,0xffa88953);text("PLECAK",585,108,23,DARK,true);text("Kolor strefy = właściciel przedmiotu",585,128,14,DARK,false);
-        int[] zone={0xffa4c99d,0xffc4c6a5,0xffa7c7d6};
-        for(int x=0;x<Run.COLS;x++)for(int y=0;y<Run.ROWS;y++){float px=BX+x*CELL,py=BY+y*CELL;round(px+1,py+1,CELL-3,CELL-3,5,zone[x/2]);outline(px+1,py+1,CELL-3,CELL-3,5,0xff788e79,1);final int a=x,b=y;hit(px,py,CELL,CELL,()->tapCell(a,b));}
-        for(Run.Placed it:g.pack)drawItem(it,it.x,it.y,it.uid==selectedUid,false);
-        if(dragged&&dragUid>0&&inPack(dragX,dragY)){Run.Placed it=g.byId(dragUid);int x=cellX(dragX)-grabX,y=cellY(dragY)-grabY;if(it!=null){boolean valid=g.canPlace(it.kind,x,y,it.rot,it.uid);drawItem(it,x,y,true,true);for(int[] a:it.cells())outline(BX+(x+a[0])*CELL+2,BY+(y+a[1])*CELL+2,CELL-4,CELL-4,5,valid?GREEN:RED,4);}}
-        Run.Placed sel=g.byId(selectedUid);
-        if(sel!=null){text(sel.def().name()+" • Strefa "+(sel.owner()+1),585,521,18,DARK,true);wrap(sel.def().description()+(g.synergy(sel)>0?" • AKTYWNA SYNERGIA ×"+g.synergy(sel):""),585,542,478,13,DARK,2);
-            button("Obróć ↻",585,564,230,43,true,false,()->action(g.rotate(selectedUid)));button("Sprzedaj",825,564,230,43,true,false,()->{if(g.sellItem(selectedUid)){selectedUid=-1;changed();}});
-        }else if(selectedUnit>=0&&g.team[selectedUnit]!=null){Run.Unit u=g.team[selectedUnit];text(u.def().name()+" ★"+u.rank()+" • "+u.copies+"/5 kopii",585,521,17,DARK,true);wrap(u.def().description(),585,542,478,14,DARK,2);button("Sprzedaj towarzysza",585,564,470,43,g.units()>1,false,()->{if(g.sellUnit(selectedUnit)){selectedUnit=-1;changed();}});}
-        else{wrap("Przeciągnij przedmiot na siatce. Dwie kolumny należą do jednego stworzenia; sąsiednie runy i zioła uruchamiają synergie.",585,525,477,15,DARK,4);}
+        panel(567,81,513,543,0xf0f1e4c4,0xffa88953);text("PLECAK "+(Run.COLS*g.rows)+" pól",585,108,21,DARK,true);
+        text("Punkt zaczepienia wskazuje właściciela",585,129,12,DARK,false);
+        button("Receptury",810,92,116,43,true,false,()->{recipesOpen=true;invalidate();});
+        String expansion=g.rows>=Run.MAX_ROWS?"MAX":g.round<g.expansionRound()?"Od r. "+g.expansionRound():"+6 pól • "+g.expansionCost()+" G";
+        button(expansion,936,92,130,43,g.canExpand(),true,()->action(g.expand()));
+        float side=cellSize(),left=packLeft();int[] zone={0xffa4c99d,0xffc4c6a5,0xffa7c7d6};
+        for(int x=0;x<Run.COLS;x++)for(int y=0;y<g.rows;y++){float px=left+x*side,py=BY+y*side;round(px+1,py+1,side-3,side-3,5,zone[x/2]);outline(px+1,py+1,side-3,side-3,5,0xff788e79,1);final int a=x,b=y;hit(px,py,side,side,()->tapCell(a,b));}
+        Run.Placed sel=g.byId(selectedUid);List<Run.CraftOption> opts=g.craftOptions(selectedUid);
+        if(craftIndex>=opts.size())craftIndex=0;
+        Run.CraftOption option=opts.isEmpty()?null:opts.get(craftIndex);
+        for(Run.Placed it:g.pack)drawItem(it,it.x,it.y,it.uid==selectedUid,false,option!=null&&it.uid==option.secondUid());
+        if(dragged&&dragUid>0&&inPack(dragX,dragY)){Run.Placed it=g.byId(dragUid);int x=cellX(dragX)-grabX,y=cellY(dragY)-grabY;if(it!=null){boolean valid=g.canPlace(it.kind,x,y,it.rot,it.uid);drawItem(it,x,y,true,true,false);for(int[] a:it.cells()){int tx=x+a[0],ty=y+a[1];if(tx>=0&&tx<Run.COLS&&ty>=0&&ty<g.rows)outline(left+tx*side+2,BY+ty*side+2,side-4,side-4,5,valid?GREEN:RED,4);}}}
+        if(sel!=null){
+            text(sel.def().name()+" • Strefa "+(sel.owner()+1),585,519,18,DARK,true);
+            if(option!=null){text("Połącz z: "+g.byId(option.secondUid()).def().name()+"  →  "+option.recipe().name(),585,540,14,0xff386e42,true);
+                wrap("Koszt "+option.recipe().fee()+" G • strefa "+(option.x()/2+1)+" • "+ITEMS.get(option.recipe().result()).description(),585,556,476,11,DARK,1);
+                if(opts.size()>1)button("› "+(craftIndex+1)+"/"+opts.size(),1001,500,65,28,true,false,()->{craftIndex=(craftIndex+1)%opts.size();invalidate();});
+            }else wrap(itemInfo(sel.def())+(g.synergy(sel)>0?" • AKTYWNA SYNERGIA ×"+g.synergy(sel):""),585,542,478,13,DARK,2);
+            button("Obróć ↻",585,568,145,43,true,false,()->action(g.rotate(selectedUid)));
+            if(option!=null)button("Połącz • "+option.recipe().fee()+" G",740,568,160,43,g.gold>=option.recipe().fee(),true,()->{if(g.craft(option.firstUid(),option.secondUid())){selectedUid=g.nextUid-1;craftIndex=0;changed();}});
+            else button("Połącz",740,568,160,43,false,false,()->{});
+            button("Sprzedaj",910,568,145,43,true,false,()->{if(g.sellItem(selectedUid)){selectedUid=-1;craftIndex=0;changed();}});
+        }else if(selectedUnit>=0&&g.team[selectedUnit]!=null){Run.Unit u=g.team[selectedUnit];Run.Stats st=g.stats(selectedUnit);text(u.def().name()+" ★"+u.rank()+" • "+u.copies+"/5 kopii",585,519,17,DARK,true);wrap(u.def().description(),585,542,478,13,DARK,2);
+            button("Sprzedaj towarzysza",585,568,470,43,g.units()>1,false,()->{if(g.sellUnit(selectedUnit)){selectedUnit=-1;changed();}});}
+        else{wrap("Przeciągaj i obracaj. Ułóż zgodne składniki obok siebie, wybierz przedmiot i naciśnij Połącz. Nowe rzędy: rundy 2 i 5.",585,527,477,15,DARK,4);}
     }
-    void drawItem(Run.Placed it,int x,int y,boolean sel,boolean ghost){
-        int[][] cells=it.cells();int maxX=0,maxY=0;for(int[] cell:cells){maxX=Math.max(maxX,cell[0]);maxY=Math.max(maxY,cell[1]);float px=BX+(x+cell[0])*CELL,py=BY+(y+cell[1])*CELL;if(px<BX||py<BY||px>=BX+Run.COLS*CELL||py>=BY+Run.ROWS*CELL)continue;
+    void drawItem(Run.Placed it,int x,int y,boolean sel,boolean ghost,boolean partner){
+        float side=cellSize(),left=packLeft();int[][] cells=it.cells();
+        for(int[] cell:cells){float px=left+(x+cell[0])*side,py=BY+(y+cell[1])*side;
+            if(px<left||py<BY||px>=left+Run.COLS*side||py>=BY+g.rows*side)continue;
             int color=ArenaArt.color(it.def().kind());if(ghost)color=(color&0x00ffffff)|0xaa000000;
-            round(px+3,py+3,CELL-7,CELL-7,7,color);outline(px+3,py+3,CELL-7,CELL-7,7,sel?GOLD:0xfff3e7c7,sel?3:1.6f);}
-        float ix=BX+(x+cells[0][0])*CELL+12,iy=BY+(y+cells[0][1])*CELL+12;if(ix>=BX&&iy>=BY&&ix<BX+Run.COLS*CELL&&iy<BY+Run.ROWS*CELL){art.icon(c,it.def().kind(),ix,iy,45);if(g.synergy(it)>0){round(ix+32,iy-6,23,23,10,GREEN);text("+"+g.synergy(it),ix+36,iy+10,13,DARK,true);}}
+            round(px+3,py+3,side-7,side-7,7,color);
+            outline(px+3,py+3,side-7,side-7,7,sel?GOLD:partner?GREEN:craftOnly(it.kind)?0xffffd66b:0xfff3e7c7,sel||partner?3:1.6f);}
+        float inset=side*.16f,ix=left+(x+cells[0][0])*side+inset,iy=BY+(y+cells[0][1])*side+inset;
+        if(ix>=left&&iy>=BY&&ix<left+Run.COLS*side&&iy<BY+g.rows*side){
+            art.icon(c,it.def().kind(),ix,iy,side*.64f);
+            if(craftOnly(it.kind)){round(ix-3,iy-3,18,18,8,GOLD);text("✦",ix,iy+11,13,DARK,true);}
+            if(g.synergy(it)>0){round(ix+side*.44f,iy-6,21,21,9,GREEN);text("+"+g.synergy(it),ix+side*.44f+3,iy+9,12,DARK,true);}
+        }
     }
     void tapCell(int x,int y){Run.Placed p=g.itemAt(x,y);
-        if(p!=null){selectedUid=selectedUid==p.uid?-1:p.uid;selectedUnit=-1;invalidate();}
+        if(p!=null){selectedUid=selectedUid==p.uid?-1:p.uid;selectedUnit=-1;craftIndex=0;invalidate();}
         else if(selectedUid>0){Run.Placed s=g.byId(selectedUid);if(s!=null)action(g.move(s.uid,x,y,s.rot));}}
+    Run.CraftOption ready(Recipe r){
+        for(Run.Placed p:g.pack)for(Run.CraftOption option:g.craftOptions(p.uid))if(option.recipe().equals(r))return option;return null;
+    }
+    void recipeBook(){
+        hits.clear();rectangle(0,0,1100,650,0xc717352b);panel(52,68,996,559,0xfff3e5c4,0xffb58746);
+        text("KUŹNIA KARAWANY",74,105,27,DARK,true);text("10 receptur • składniki muszą stykać się bokiem",74,127,15,DARK,false);
+        button("Zamknij",911,80,112,43,true,false,()->{recipesOpen=false;invalidate();});
+        for(int i=0;i<RECIPES.size();i++){Recipe r=RECIPES.get(i);Run.CraftOption available=ready(r);float x=74+(i%2)*480,y=142+(i/2)*92;
+            panel(x,y,466,83,available!=null?0xffd1e8c3:0xffe6d9bb,available!=null?0xff659b59:0xffbda56c);
+            int[] ids={r.first(),r.second(),r.result()};for(int j=0;j<3;j++){float px=x+8+j*44;round(px,y+10,38,38,5,ArenaArt.color(ITEMS.get(ids[j]).kind()));art.icon(c,ITEMS.get(ids[j]).kind(),px+3,y+13,32);}
+            text(ITEMS.get(r.result()).name(),x+148,y+25,17,DARK,true);wrap(ITEMS.get(r.first()).name()+" + "+ITEMS.get(r.second()).name(),x+148,y+45,302,13,DARK,2);
+            text(available!=null?"GOTOWE • "+r.fee()+" G":"Połącz składniki • "+r.fee()+" G",x+148,y+74,13,available!=null?0xff347642:DARK,true);
+            if(available!=null)hit(x,y,466,83,()->{selectedUid=available.firstUid();selectedUnit=-1;
+                List<Run.CraftOption> options=g.craftOptions(selectedUid);craftIndex=options.indexOf(available);if(craftIndex<0)craftIndex=0;recipesOpen=false;invalidate();});
+        }
+    }
     void updateFrame(){
         if(g.battle==null)g.battle=BattleEngine.fight(g,g.battleSeed);
         long now=SystemClock.uptimeMillis();long interval=210/speed;
@@ -150,9 +197,9 @@ final class ArenaView extends View {
     }
     @Override public boolean onTouchEvent(MotionEvent e){
         float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;int k=e.getActionMasked();
-        if(k==MotionEvent.ACTION_DOWN){requestFocus();downX=x;downY=y;dragUid=-1;dragged=false;if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}return true;}
+        if(k==MotionEvent.ACTION_DOWN){requestFocus();downX=x;downY=y;dragUid=-1;dragged=false;if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}return true;}
         if(k==MotionEvent.ACTION_MOVE&&dragUid>0){if(Math.hypot(x-downX,y-downY)>8)dragged=true;dragX=x;dragY=y;if(dragged)invalidate();return true;}
-        if(k==MotionEvent.ACTION_UP){focus=-1;if(dragged&&dragUid>0){Run.Placed it=g.byId(dragUid);if(it!=null){selectedUid=it.uid;selectedUnit=-1;if(inPack(x,y))action(g.move(it.uid,cellX(x)-grabX,cellY(y)-grabY,it.rot));}dragUid=-1;dragged=false;invalidate();performClick();return true;}
+        if(k==MotionEvent.ACTION_UP){focus=-1;if(dragged&&dragUid>0){Run.Placed it=g.byId(dragUid);if(it!=null){selectedUid=it.uid;selectedUnit=-1;craftIndex=0;if(inPack(x,y))action(g.move(it.uid,cellX(x)-grabX,cellY(y)-grabY,it.rot));}dragUid=-1;dragged=false;invalidate();performClick();return true;}
             dragUid=-1;for(Hit h:new ArrayList<>(hits))if(h.rect().contains(x,y)){h.action().run();performClick();break;}return true;}
         if(k==MotionEvent.ACTION_CANCEL){dragged=false;dragUid=-1;invalidate();}return true;
     }
@@ -160,3 +207,4 @@ final class ArenaView extends View {
     @Override public boolean onKeyDown(int key,KeyEvent e){if(hits.isEmpty())return super.onKeyDown(key,e);
         switch(key){case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_DPAD_DOWN:focus=(focus+1)%hits.size();invalidate();return true;case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_DPAD_UP:focus=Math.floorMod(focus-1,hits.size());invalidate();return true;case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:if(focus>=0&&focus<hits.size())hits.get(focus).action().run();return true;case KeyEvent.KEYCODE_BUTTON_B:back();return true;default:return super.onKeyDown(key,e);}}
 }
+

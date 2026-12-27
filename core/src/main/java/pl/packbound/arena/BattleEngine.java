@@ -8,9 +8,9 @@ public final class BattleEngine {
     public record Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields){}
     public record Result(int outcome,int[][] kinds,int[][] ranks,int[][] maxHp,List<Frame> frames){}
     private static final class Fighter {
-        final int kind,rank,maxHp,attack,armor,cooldown;final Ability ability;
+        final int kind,rank,maxHp,attack,armor,cooldown,regen,burn,frost;final Ability ability;
         int hp,shield,next,actions,poison;
-        Fighter(Run.Unit u,Run.Stats s){kind=u.kind;rank=u.rank();maxHp=hp=s.hp();attack=s.attack();armor=s.armor();cooldown=s.cooldown();ability=u.def().ability();next=ability==Ability.HASTE?1:cooldown;}
+        Fighter(Run.Unit u,Run.Stats s){kind=u.kind;rank=u.rank();maxHp=hp=s.hp();attack=s.attack();armor=s.armor();cooldown=s.cooldown();shield=s.guard();regen=s.regeneration();burn=s.burn();frost=s.frost();ability=u.def().ability();next=ability==Ability.HASTE?1:cooldown;}
         boolean alive(){return hp>0;}
     }
     private static int first(Fighter[] a){for(int i=0;i<a.length;i++)if(a[i]!=null&&a[i].alive())return i;return -1;}
@@ -21,23 +21,25 @@ public final class BattleEngine {
     }
     private static int[][] current(Fighter[][] f,boolean shield){int[][] a=new int[2][Run.SLOTS];for(int i=0;i<2;i++)for(int j=0;j<Run.SLOTS;j++)if(f[i][j]!=null)a[i][j]=shield?f[i][j].shield:f[i][j].hp;return a;}
     private static void frame(ArrayList<Frame> f,int tick,int side,int actor,int ts,int target,String msg,int dmg,Fighter[][] units){f.add(new Frame(tick,side,actor,ts,target,msg,dmg,current(units,false),current(units,true)));}
-    public static Run opponent(int round,long seed){
-        Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;
+    public static Run opponent(int round,long seed){return opponent(round,seed,2);}
+    static Run opponent(int round,long seed,int rules){
+        Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;if(rules>=2)r.rows=round>=9?7:round>=5?6:5;
         int count=round<3?1+round/2:Math.min(3,2+(round>=5?1:0));
         for(int i=0;i<count;i++){int pool=round<=2?6:round<6?10:CREATURES.size();r.team[i]=new Run.Unit(r.random(pool));r.team[i].copies=Math.min(5,1+Math.max(0,(round-3)/3)*2);}
         int n=Math.min(10,round+1);
-        for(int j=0;j<n;j++){int tier=Math.min(3,1+(round-1)/5);ArrayList<Integer> valid=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(ITEMS.get(k).tier()<=tier)valid.add(k);
+        for(int j=0;j<n;j++){int tier=Math.min(3,1+(round-1)/5);ArrayList<Integer> valid=new ArrayList<>();for(int k=0;k<(rules==1?LEGACY_ITEM_COUNT:ITEMS.size());k++)if(ITEMS.get(k).tier()<=tier&&!craftOnly(k))valid.add(k);
             int kind=valid.get(r.random(valid.size()));int owner=r.random(count);int[] pos=null;
-            for(int rot=0;rot<4&&pos==null;rot++)for(int x=owner*2;x<owner*2+2&&pos==null;x++)for(int y=0;y<Run.ROWS;y++)if(r.canPlace(kind,x,y,rot,-1)){pos=new int[]{x,y,rot};break;}
+            for(int rot=0;rot<4&&pos==null;rot++)for(int x=owner*2;x<owner*2+2&&pos==null;x++)for(int y=0;y<r.rows;y++)if(r.canPlace(kind,x,y,rot,-1)){pos=new int[]{x,y,rot};break;}
             if(pos!=null)r.pack.add(new Run.Placed(r.nextUid++,kind,pos[0],pos[1],pos[2]));
         }return r;
     }
     public static Result fight(Run player,long seed){
-        return fight(player,opponent(player.round,seed),seed);
+        return fight(player,opponent(player.round,seed,player.battleRules),seed,player.battleRules);
     }
-    public static Result fight(Run player,Run opponent,long seed){
+    public static Result fight(Run player,Run opponent,long seed){return fight(player,opponent,seed,player.battleRules);}
+    static Result fight(Run player,Run opponent,long seed,int rules){
         Fighter[][] f=new Fighter[2][Run.SLOTS];int[][] kinds=new int[2][Run.SLOTS],ranks=new int[2][Run.SLOTS],max=new int[2][Run.SLOTS];
-        Run[] sides={player,opponent};for(int side=0;side<2;side++)for(int i=0;i<Run.SLOTS;i++){Run.Unit u=sides[side].team[i];kinds[side][i]=-1;if(u!=null){Fighter v=new Fighter(u,sides[side].stats(i));f[side][i]=v;kinds[side][i]=v.kind;ranks[side][i]=v.rank;max[side][i]=v.maxHp;}}
+        Run[] sides={player,opponent};for(int side=0;side<2;side++)for(int i=0;i<Run.SLOTS;i++){Run.Unit u=sides[side].team[i];kinds[side][i]=-1;if(u!=null){Fighter v=new Fighter(u,sides[side].stats(i,rules));f[side][i]=v;kinds[side][i]=v.kind;ranks[side][i]=v.rank;max[side][i]=v.maxHp;}}
         for(int side=0;side<2;side++)for(Fighter v:f[side])if(v!=null&&v.ability==Ability.GUARD)for(Fighter ally:f[side])if(ally!=null)ally.shield+=3*v.rank;
         ArrayList<Frame> frames=new ArrayList<>();frame(frames,0,-1,-1,-1,-1,"Rozpoczyna się starcie",0,f);
         for(int tick=1;tick<=160;tick++){
@@ -49,6 +51,7 @@ public final class BattleEngine {
                 int side=(start+order)%2,other=1-side;
                 for(int i=0;i<Run.SLOTS;i++){
                     Fighter v=f[side][i];if(v==null||!v.alive()||tick<v.next||first(f[other])<0)continue;v.next=tick+v.cooldown;v.actions++;
+                    if(v.regen>0&&v.actions%3==0&&v.hp<v.maxHp){int before=v.hp;v.hp=Math.min(v.maxHp,v.hp+v.regen);frame(frames,tick,side,i,side,i,"Regeneracja ekwipunku",-(v.hp-before),f);}
                     int ally=wounded(f[side]);String name=CREATURES.get(v.kind).name();
                     if(v.ability==Ability.HEAL&&v.actions%2==0&&ally>=0&&f[side][ally].hp<f[side][ally].maxHp){Fighter a=f[side][ally];int before=a.hp;a.hp=Math.min(a.maxHp,a.hp+5*v.rank);frame(frames,tick,side,i,side,ally,name+" leczy",-(a.hp-before),f);continue;}
                     if(v.ability==Ability.SHIELD&&v.actions%2==0&&ally>=0){f[side][ally].shield=Math.min(18,f[side][ally].shield+4*v.rank);frame(frames,tick,side,i,side,ally,name+" osłania",0,f);continue;}
@@ -58,7 +61,9 @@ public final class BattleEngine {
                     if(v.ability==Ability.RAGE&&v.hp*2<=v.maxHp)amount+=3*v.rank;
                     int damage=hurt(enemy,amount);
                     if(enemy.alive()&&v.ability==Ability.POISON)enemy.poison=Math.max(enemy.poison,3*v.rank);
+                    if(enemy.alive()&&v.burn>0)enemy.poison=Math.max(enemy.poison,v.burn);
                     if(enemy.alive()&&v.ability==Ability.FROST&&v.actions%2==0)enemy.next+=v.rank;
+                    if(enemy.alive()&&v.frost>0&&v.actions%3==0)enemy.next+=v.frost;
                     if(v.ability==Ability.DRAIN)v.hp=Math.min(v.maxHp,v.hp+Math.max(1,damage/3));
                     frame(frames,tick,side,i,other,target,name+" atakuje",damage,f);
                     if(enemy.ability==Ability.THORNS&&enemy.alive()&&v.alive()){int th=hurt(v,2+enemy.rank);frame(frames,tick,other,target,side,i,"Kolce",th,f);}
@@ -71,3 +76,4 @@ public final class BattleEngine {
         return new Result(outcome,kinds,ranks,max,Collections.unmodifiableList(frames));
     }
 }
+

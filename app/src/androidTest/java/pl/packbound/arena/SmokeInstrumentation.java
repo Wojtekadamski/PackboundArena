@@ -48,7 +48,20 @@ public final class SmokeInstrumentation extends Instrumentation {
             waitForIdleSync();checkpoint(Run.Phase.RESULT,1);screenshot("06-result");
             tap(550,435);checkpoint(Run.Phase.SHOP,2);
             runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);checkpoint(Run.Phase.SHOP,2);screenshot("07-round-two-resume");
+            // Controlled shop fixture: uses actual purchase, recipe overlay, craft and expanded-row gestures.
+            Run fixture=new Run(99);fixture.pick(0);fixture.round=2;fixture.gold=20;fixture.offers[2]=new Run.Offer(false,4);
+            if(!fixture.buy(2))throw new AssertionError("Fixture purchase");
+            runOnMainSync(()->{view.g=fixture;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(866,112);if(!view.recipesOpen)throw new AssertionError("Recipe book");screenshot("08-recipes");
+            tap(220,183);if(view.recipesOpen||view.selectedUid<0)throw new AssertionError("Recipe selection");
+            int craftGold=fixture.gold;tap(820,587);g=checkpoint(Run.Phase.SHOP,2);
+            if(g.craftCount!=1||g.pack.size()!=1||g.pack.get(0).kind!=18||g.gold!=craftGold-1)throw new AssertionError("Craft not applied");
+            screenshot("09-crafted");tap(1000,112);g=checkpoint(Run.Phase.SHOP,2);if(g.rows!=6)throw new AssertionError("Expand");
+            drag(682,175,682,408);g=checkpoint(Run.Phase.SHOP,2);if(g.pack.get(0).y!=4)throw new AssertionError("Move to extended rows");
+            screenshot("10-expanded");
+            runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);g=checkpoint(Run.Phase.SHOP,2);if(g.rows!=6||g.craftCount!=1||g.pack.get(0).y!=4)throw new AssertionError("Persistence");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
