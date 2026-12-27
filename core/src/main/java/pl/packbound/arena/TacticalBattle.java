@@ -19,7 +19,7 @@ final class TacticalBattle {
         boolean bleed,stun,ice,cleanse,venom;
         int hp,shield,next,actions,lastCounter=-3,stunImmuneUntil;
         Fighter(Run r,int side,int slot,int rules){Run.Unit u=r.team[slot];Run.Stats st=r.stats(slot,rules);
-            this.side=side;this.slot=slot;kind=u.kind;rank=u.rank();max=hp=st.hp();attack=st.attack();armor=st.armor();cd=st.cooldown();
+            this.side=side;this.slot=slot;kind=u.kind;rank=u.rank();int threat=rules>=6&&side==1?r.threat():0;max=hp=st.hp()+3*threat;attack=st.attack()+threat;armor=st.armor();cd=st.cooldown();
             regen=st.regeneration();burn=st.burn();frost=st.frost();ability=u.def().ability();faction=u.faction();
             shield=st.guard();next=ability==Ability.HASTE?1:cd;
             resistance.add(switch(faction){case FOREST->Status.POISON;case EMBER->Status.BURN;case TIDE->Status.BLEED;case SKY->Status.STUN;case ARCANE->Status.FREEZE;case FORGE->Status.MARK;});

@@ -65,7 +65,7 @@ public final class TacticalTest {
             for(Run.Unit u:x.team)if(u!=null)check(unlockRound(u.kind)<=round,"AI legal unit");
         }
         Run v=team(5,32);v.round=6;v.team[1]=new Run.Unit(9);v.startBattle();
-        Run copy=RunSave.decode(RunSave.encode(v));check(copy.battleRules==5&&copy.battle.frames().size()==v.battle.frames().size(),"v4 replay");
+        Run copy=RunSave.decode(RunSave.encode(v));check(copy.battleRules==6&&copy.battle.frames().size()==v.battle.frames().size(),"v4 replay");
         for(int i=0;i<v.battle.frames().size();i++){Frame x=v.battle.frames().get(i),y=copy.battle.frames().get(i);check(x.message().equals(y.message())&&Arrays.deepEquals(x.hp(),y.hp())&&Arrays.deepEquals(x.effects(),y.effects())&&x.blocked()==y.blocked(),"identical frame");}
         System.out.println("PASS "+checks+" tactical status, combo, resistance, reports, AI and migration checks");
     }

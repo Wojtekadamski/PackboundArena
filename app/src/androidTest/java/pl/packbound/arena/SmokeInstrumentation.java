@@ -31,7 +31,12 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
     @Override public void onStart(){
         Bundle report=new Bundle();try{
-            startGame();screenshot("01-menu");tap(275,438);checkpoint(Run.Phase.PICK,1);tap(340,129);if(checkpoint(Run.Phase.PICK,1).playerClass!=Catalog.PlayerClass.SMITH)throw new AssertionError("Class pick");screenshot("02-starters");
+            startGame();screenshot("01-menu");tap(275,438);if(!view.setupOpen)throw new AssertionError("Mode selector");
+            screenshot("22-mode-selector");
+            tap(250,280);if(view.selectedMode!=GameMode.DAILY||view.selectedDifficulty!=Difficulty.NORMAL)throw new AssertionError("Daily setup");
+            tap(780,280);if(view.selectedMode!=GameMode.RANKED||view.selectedDifficulty!=Difficulty.HARD)throw new AssertionError("Local ranked setup");
+            tap(780,150);tap(900,443);if(view.selectedMode!=GameMode.ENDLESS||view.selectedDifficulty!=Difficulty.NIGHTMARE)throw new AssertionError("Endless difficulty");
+            tap(250,150);tap(405,443);tap(550,578);checkpoint(Run.Phase.PICK,1);tap(340,129);if(checkpoint(Run.Phase.PICK,1).playerClass!=Catalog.PlayerClass.SMITH)throw new AssertionError("Class pick");screenshot("02-starters");
             tap(180,541);Run g=checkpoint(Run.Phase.SHOP,1);if(g.units()!=1||g.pack.size()!=1)throw new AssertionError("Starter");
             screenshot("03-shop");
             drag(653,180,793,180);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.get(0).x!=2)throw new AssertionError("Drag didn't move item");
@@ -99,6 +104,19 @@ public final class SmokeInstrumentation extends Instrumentation {
             tapNow(410,596);g=checkpoint(Run.Phase.BATTLE,6);if(g.battle.kinds()[0][3]<0)throw new AssertionError("Fourth combat");
             screenshot("20-four-fighters");if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);
             waitForIdleSync();checkpoint(Run.Phase.RESULT,6);tap(550,376);if(!view.reportOpen)throw new AssertionError("Four fighter report");screenshot("21-four-report");
+            // Real terminal battle writes profile once, then survives restart.
+            if(activity.profile().completed()!=0)throw new AssertionError("Tutorial or partial runs credited");
+            Run finishing=new Run(9001);finishing.configure(GameMode.STANDARD,Difficulty.NORMAL,0,9001,false);
+            finishing.pick(0);finishing.round=16;finishing.wins=9;finishing.hearts=1;
+            runOnMainSync(()->{view.g=finishing;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tapNow(410,596);checkpoint(Run.Phase.BATTLE,16);if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);
+            waitForIdleSync();g=activity.load();if(!g.terminal()||!g.profileRecorded||activity.profile().completed()!=1)throw new AssertionError("Profile result recorded");
+            screenshot("23-terminal-score");
+            runOnMainSync(()->activity.finish());waitForIdleSync();startGame();
+            if(activity.profile().completed()!=1)throw new AssertionError("Profile persistence");
+            tap(820,470);if(!view.profileOpen)throw new AssertionError("Profile UI");screenshot("24-achievements");
+            tap(790,61);if(view.profileTab!=1||activity.profile().leaderboard(GameMode.STANDARD,Difficulty.NORMAL).size()!=1)throw new AssertionError("Offline rankings");screenshot("25-rankings");
+            tap(990,61);tap(275,375);if(!view.g.terminal()||activity.profile().completed()!=1)throw new AssertionError("Duplicate terminal reward");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }

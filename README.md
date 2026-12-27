@@ -1,9 +1,11 @@
 # Packbound Arena
 Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera stworzenie, buduje drużynę do czterech stworzeń, kupuje i obraca przedmioty na siatce plecaka, wykorzystuje synergie, a następnie ogląda automatyczne starcia z AI. Inspiracją są mechaniki autobattlerów i gier przestrzennego ekwipunku, nie ich grafiki ani gotowy kod.
 
-## Grywalna alpha 0.5.0
+## Grywalna alpha 0.6.0
 - 30 ilustrowanych stworzeń i 18 odmiennych zdolności. Trzy pozycje drużyny na start, od rundy 6 czwarta po zakupie rozbudowy za 8 G, rekrutacja, sprzedaż, zamiana miejsc i ewolucje (3 kopie = ranga 2, 5 kopii = ranga 3 z dodatkowym pancerzem i szybkością).
 - Interaktywny samouczek w menu: osiem kroków z prawdziwymi akcjami, niezależny od zapisu kampanii. Bestiariusz 6 frakcji po 5 stworzeń. Dwa różne stworzenia tej samej frakcji aktywują premię, trzy ją podwajają (HP, atak, osłona, szybkość, regeneracja lub pancerz).
+- Cztery tryby: klasyczny (10 wygranych / 16 rund), bez końca (brak limitu rund; rosnące zagrożenie po 16), wyzwanie dnia UTC (deterministyczne losowanie, normalna trudność, najlepszy wynik na dzień), ranking lokalny (trudny poziom, rywalizacja z AI). Cztery poziomy trudności zmieniają ekonomię i tempo rozwoju przeciwników.
+- Lokalny profil z 10 osiągnięciami, statystykami i oddzielnymi rekordami TOP 3 dla trybów i trudności. Ukończone wyprawy naliczają postęp tylko raz; trening nie nalicza. Po 10 wygranych walkach odblokowuje się 3 alternatywnych starterów do trybu klasycznego i bez końca. Wyzwanie dnia i ranking zachowują stałą pulę.
 - Pięć klas gracza: Wędrowiec, Kowal, Alchemik, Druid i Mag. Klasa wybierana przed towarzyszem; unikalne pola z premią za dopasowaną kategorię przedmiotu, dodatkowe złoto, rabaty lub premie statystyk.
 - Cztery formacje: Równowaga, Bastion, Flanka i Osłona, zmieniane w sklepie. Czwarty slot od rundy 6, rozszerzenie plecaka o dwie kolumny. Do 56 pól.
 - 44 przedmioty o różnych kształtach i trzech poziomach, w tym 16 unikalnych receptur craftingu. Plecak rozbudowywany z 6×5 do 8×7 z obrotem i przeciąganiem, kolizjami oraz sąsiednimi synergiami (runy–broń, zioła–jedzenie, narzędzia–broń, tarcza–narzędzie, jedzenie–tarcza). Właścicielem jest stworzenie ze strefy, w której znajduje się punkt zaczepienia przedmiotu (każde dwa słupki to jeden slot).
@@ -13,7 +15,7 @@ Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera 
 - Kombinacje: ogień + mróz = szok termiczny; trucizna + krwawienie = infekcja. Każda frakcja skraca jeden efekt; odtrutka, płaszcz termiczny i dzwon oczyszczenia zapewniają dodatkowe kontry. Ogłuszenie ma okres odporności po zadziałaniu. Otwórz EFEKTY I KONTRY z menu.
 - Taktyczne AI losuje styl (zbalansowany, frakcja, kontrola, ofensywa), wybiera jednostki i wyposażenie w ramach dostępnych poziomów i ograniczonego budżetu; wykorzystuje realne synergie sąsiedztwa.
 - Raport po walce: obrażenia HP, otrzymane obrażenia, leczenie, blok osłony, liczba efektów i kombinacji na drużynę i stworzenie; przewijalny stronami dziennik zdarzeń.
-- Zapis lokalny po każdej zaakceptowanej akcji, wznawianie gry i odtwarzanie niezakończonego starcia z tego samego ziarna. Zgodność z zapisami i trwającymi walkami z 0.1, 0.2, 0.3 i 0.4.
+- Zapis lokalny po każdej zaakceptowanej akcji, wznawianie gry i odtwarzanie niezakończonego starcia z tego samego ziarna. Zgodność z zapisami i trwającymi walkami z 0.1, 0.2, 0.3, 0.4 i 0.5.
 - Oryginalna grafika areny i 30 stworzeń, ikony rodzajów przedmiotów oraz wektorowa ikona aplikacji. Bez wymogu konta lub internetu do samej gry.
 
 ## Uruchomienie
@@ -28,7 +30,7 @@ Na GitHub Actions znajdziesz APK debug po testach, a podpisane wydania są w [Re
 Oryginalne zasoby ImageGen: jasna arena karawany w leśnym miasteczku (1100×650 WebP), atlas dwunastu stworzeń 4×3 oraz osiemnastu nowych 6×3 (192 px na pole). Grafiki tworzone specjalnie dla gry, bez zapożyczonych assetów. 44 indywidualnie ilustrowane przedmioty (atlas WebP 8×6, pole 144 px); interfejs i znaczniki rysowane natywnym Canvas.
 
 ## Następne etapy
-Tryby gry, wyzwania dzienne, poziomy trudności, osiągnięcia i dalszy balans, tryby rozgrywki, ewentualnie asynchroniczne pojedynki z drużynami graczy. Pierwsza wersja działa offline przeciwko AI – nie jest grą multiplayer.
+Dalszy balans i opcjonalna synchronizacja oraz asynchroniczne pojedynki z prawdziwymi graczami (wymagają backendu)., tryby rozgrywki, ewentualnie asynchroniczne pojedynki z drużynami graczy. Pierwsza wersja działa offline przeciwko AI – nie jest grą multiplayer.
 
 
 

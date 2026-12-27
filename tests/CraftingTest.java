@@ -42,7 +42,7 @@ public final class CraftingTest {
         invariant(syn);
         Run play=start(999);play.gold=20;Run.Placed fireRune=add(play,4,0,2,0);check(play.craft(play.pack.get(0).uid,fireRune.uid),"craft before battle");check(play.startBattle(),"start");
         check(play.battle.frames().stream().anyMatch(f->f.message().equals("Podpalenie"))||play.battle.outcome()!=0,"combat resolved");check(play.resolveBattle(),"resolve");
-        check(play.battleRules==5,"new rules");Run migrated=RunSave.decode(RunSave.encode(play));check(migrated.battle.outcome()==play.battle.outcome(),"new replay deterministic");
+        check(play.battleRules==6,"new rules");Run migrated=RunSave.decode(RunSave.encode(play));check(migrated.battle.outcome()==play.battle.outcome(),"new replay deterministic");
         System.out.println("PASS "+checks+" crafting, expansion, synergy and legacy checks");
     }
 }

@@ -12,13 +12,14 @@ final class TacticalAI {
         if(kind==Kind.BLADE||kind==Kind.ARCANE)return 2*d.attack()+Math.max(0,5-d.cooldown());
         return d.cooldown()+d.attack();
     }
-    static Run opponent(int round,long seed,int rules){
-        Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;r.rows=round>=9?7:round>=5?6:5;
+    static Run opponent(int round,long seed,int rules){return opponent(round,seed,rules,Difficulty.NORMAL,GameMode.STANDARD);}
+    static Run opponent(int round,long seed,int rules,Difficulty difficulty,GameMode mode){
+        Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;r.difficulty=difficulty;r.mode=mode;r.rows=round>=9?7:round>=5?6:5;
         int count=round<3?1+round/2:Math.min(3,2+(round>=5?1:0));
         if(rules>=5&&round>=4){
             r.playerClass=PlayerClass.values()[r.random(PlayerClass.values().length)];
             r.formation=Formation.values()[r.random(Formation.values().length)];
-            if(round>=8){r.cols=Run.MAX_COLS;count=4;}
+            if(round>=(rules>=6?difficulty.slotRound:8)){r.cols=Run.MAX_COLS;count=4;}
         }
         List<Integer> pool=creaturePool(round,4);
         Strategy style=round<4?Strategy.BALANCED:Strategy.values()[r.random(Strategy.values().length)];
@@ -34,9 +35,9 @@ final class TacticalAI {
                     if(style==Strategy.OFFENSE&&(d.ability()==Ability.BURST||d.ability()==Ability.CLEAVE||d.ability()==Ability.EXECUTE))value+=4;}
                 if(value>score){best=id;score=value;}}
             r.team[i]=new Run.Unit(best);picked.add(best);
-            r.team[i].copies=Math.min(5,1+Math.max(0,(round-3)/3)*2);
+            r.team[i].copies=Math.min(5,1+Math.max(0,(round-3+(rules>=6?difficulty.rankOffset:0))/3)*2);
         }
-        int tier=Math.min(3,1+(round-1)/5),limit=Math.min(10,round+1),budget=Math.min(rules>=5&&count==4?34:29,5+round*2);
+        int tier=Math.min(3,1+(round-1)/5),limit=Math.min(10,round+1),budget=Math.max(2,Math.min(rules>=5&&count==4?34:29,5+Math.min(round,100)*2)+(rules>=6?difficulty.budget+Math.min(20,r.threat()):0));
         ArrayList<Integer> available=new ArrayList<>();for(int k=0;k<(rules<5?V4_ITEM_COUNT:ITEMS.size());k++)if(!craftOnly(k)&&ITEMS.get(k).tier()<=tier)available.add(k);
         for(int j=0;j<limit&&budget>=2;j++){
             int best=-1,bx=0,by=0,br=0,bestScore=Integer.MIN_VALUE;

@@ -11,12 +11,13 @@ final class ArenaView extends View {
     static final float BX=618,BY=146,CELL=70;
     final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
     Run g,previousGame;Tutorial tutorial;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
-    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen;int codexPage,reportPage,recipePage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
+    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen,setupOpen,profileOpen,alternatePage;
+    GameMode selectedMode=GameMode.STANDARD,rankMode=GameMode.STANDARD;Difficulty selectedDifficulty=Difficulty.NORMAL,rankDifficulty=Difficulty.NORMAL;int profileTab;int codexPage,reportPage,recipePage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
     void suspend(){if(g!=null&&tutorial==null)host.store(g);}
-    void back(){if(formationOpen){formationOpen=false;invalidate();return;}if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
-    void changed(){focus=-1;if(tutorial!=null){tutorial.sync();invalidate();return;}if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
+    void back(){if(setupOpen){setupOpen=false;invalidate();return;}if(profileOpen){profileOpen=false;invalidate();return;}if(formationOpen){formationOpen=false;invalidate();return;}if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void changed(){focus=-1;if(tutorial!=null){tutorial.sync();invalidate();return;}if(g!=null)host.completeRun(g);if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
     void startTutorial(){previousGame=g;tutorial=new Tutorial();g=tutorial.run;menu=false;resetSelection();resetAnimation();invalidate();}
     void exitTutorial(){if(tutorial!=null){tutorial=null;g=previousGame;previousGame=null;menu=true;resetSelection();invalidate();}}
     void tutorialHeader(){
@@ -43,11 +44,11 @@ final class ArenaView extends View {
     void heart(float x,float y,boolean alive){p.setColor(alive?0xffee8b7b:0xff667c71);Path path=new Path();path.moveTo(x,y+11);path.cubicTo(x-25,y-3,x-11,y-20,x,y-8);path.cubicTo(x+11,y-20,x+25,y-3,x,y+11);path.close();c.drawPath(path,p);}
     void header(){
         if(tutorial!=null){tutorialHeader();return;}
-        round(12,9,1076,61,14,0xf21a473a);text("PACKBOUND",30,34,20,CREAM,true);
-        text("Runda "+g.round+"/"+Run.MAX_ROUNDS,30,55,14,MUTED,false);
+        round(12,9,1076,61,14,0xf21a473a);text("PACKBOUND • "+g.mode.title,30,34,16,CREAM,true);
+        text("Runda "+g.round+"/"+(g.mode==GameMode.ENDLESS?"∞":Run.MAX_ROUNDS)+" • "+g.difficulty.title,30,55,13,MUTED,false);
         coin(240,39);text(""+g.gold,258,45,22,GOLD,true);
         for(int i=0;i<5;i++)heart(337+i*31,39,i<g.hearts);
-        text("Wygrane "+g.wins+"/"+Run.WIN_TARGET,520,45,22,CREAM,true);
+        text("Wygrane "+g.wins+(g.mode==GameMode.ENDLESS?"":"/"+Run.WIN_TARGET),520,45,22,CREAM,true);
         if(g.phase==Run.Phase.SHOP){
             button(g.formation.title,735,18,110,43,true,false,()->{formationOpen=true;invalidate();});
             button(g.cols==Run.MAX_COLS?"4 sloty":"4. slot • "+(g.round<6?"r.6":"8 G"),851,18,112,43,g.canExpandTeam(),true,()->action(g.expandTeam()));
@@ -55,7 +56,7 @@ final class ArenaView extends View {
         button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
     }
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
-        if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(formationOpen)formationMenu();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(setupOpen)setup();else if(profileOpen)profileScreen();else if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(formationOpen)formationMenu();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
         if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
     }
     void main(){
@@ -65,12 +66,69 @@ final class ArenaView extends View {
         text("PACKBOUND",64,167,47,CREAM,true);text("ARENA",64,215,42,GOLD,true);
         wrap("Zbierz kompanię stworzeń. Ułóż plecak. Wygraj automatyczne bitwy.",64,255,424,23,CREAM,3);
         button("KONTYNUUJ",64,345,422,56,host.hasSave(),true,()->{try{g=host.load();menu=false;resetSelection();resetAnimation();changed();}catch(Exception e){host.notice("Nie można odczytać zapisu.");}});
-        button("NOWA ROZGRYWKA",64,412,422,56,true,false,()->host.newRun(()->{g=new Run(System.nanoTime());menu=false;resetSelection();changed();}));
+        button("NOWA ROZGRYWKA",64,412,422,56,true,false,()->{selectedMode=GameMode.STANDARD;selectedDifficulty=Difficulty.NORMAL;setupOpen=true;focus=-1;invalidate();});
         button("SAMOUCZEK",64,480,205,46,true,true,this::startTutorial);
         button("AKTUALIZACJE",280,480,206,46,true,false,host::checkUpdates);
-        text("Offline • alpha 0.5.0",64,548,15,MUTED,false);
+        text("Offline • alpha 0.6.0",64,548,15,MUTED,false);
+        button("POSTĘPY • "+host.profile().achievementCount()+"/"+Profile.Achievement.values().length,680,448,320,49,true,true,()->{profileOpen=true;profileTab=0;focus=-1;invalidate();});
         button("BESTIARIUSZ • 30",680,510,320,49,true,false,()->{codexOpen=true;codexPage=0;focus=-1;invalidate();});
         button("EFEKTY I KONTRY",680,572,320,47,true,false,()->{guideOpen=true;focus=-1;invalidate();});
+    }
+    long utcDay(){return java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay();}
+    void setup(){
+        rectangle(0,0,1100,650,0xd015392e);panel(24,22,1052,608,0xfff0e2bf,0xffac854c);
+        text("NOWA ROZGRYWKA",45,65,30,DARK,true);
+        button("Anuluj",930,40,120,43,true,false,()->{setupOpen=false;invalidate();});
+        for(int i=0;i<GameMode.values().length;i++){
+            GameMode m=GameMode.values()[i];float x=43+(i%2)*506,y=91+(i/2)*139;
+            panel(x,y,492,126,selectedMode==m?0xffd0e7c1:0xffe6ebd0,selectedMode==m?0xff558d54:0xff9aa778);
+            text(m.title,x+13,y+33,24,DARK,true);
+            wrap(m.description,x+13,y+61,462,17,DARK,2);
+            if(m==GameMode.DAILY)text("UTC "+java.time.LocalDate.ofEpochDay(utcDay())+" • rekord "+host.profile().dailyBest(utcDay()),x+13,y+110,15,0xff437744,true);
+            else if(m==GameMode.RANKED)text("Rywalizujesz z AI, bez rankingu online.",x+13,y+110,15,0xff437744,true);
+            hit(x,y,492,126,()->{selectedMode=m;selectedDifficulty=m.difficulty(selectedDifficulty);focus=-1;invalidate();});
+        }
+        text("POZIOM TRUDNOŚCI",45,403,20,DARK,true);
+        for(int i=0;i<Difficulty.values().length;i++){Difficulty d=Difficulty.values()[i];button(d.title,44+i*253,418,241,50,!selectedMode.fixedDifficulty(),selectedDifficulty==d,()->{selectedDifficulty=d;invalidate();});}
+        wrap(selectedDifficulty.description+(selectedMode.fixedDifficulty()?" • poziom ustalony dla tego trybu.":""),45,497,990,18,DARK,2);
+        button("ROZPOCZNIJ",366,550,368,56,true,true,()->host.newRun(()->{
+            long id=System.nanoTime()^System.currentTimeMillis();if(id==0)id=1;
+            g=new Run(id);g.configure(selectedMode,selectedDifficulty,utcDay(),id,host.profile().alternateStarters());
+            setupOpen=false;menu=false;resetSelection();changed();
+        }));
+    }
+    void profileScreen(){
+        Profile p=host.profile();rectangle(0,0,1100,650,0xd015392e);panel(24,22,1052,608,0xfff0e2bf,0xffac854c);
+        text("POSTĘPY • PROFIL LOKALNY",45,65,28,DARK,true);
+        button("Osiągnięcia",565,40,145,43,true,profileTab==0,()->{profileTab=0;invalidate();});
+        button("Rekordy",720,40,145,43,true,profileTab==1,()->{profileTab=1;invalidate();});
+        button("Zamknij",930,40,120,43,true,false,()->{profileOpen=false;invalidate();});
+        if(profileTab==0){
+            text("Wyprawy "+p.completed()+" • zwycięstwa "+p.victories()+" • wygrane bitwy "+p.totalWins()+" • receptury "+p.crafted(),45,104,19,DARK,true);
+            Profile.Achievement[] all=Profile.Achievement.values();
+            for(int i=0;i<all.length;i++){Profile.Achievement a=all[i];float x=43+(i%2)*506,y=121+(i/2)*92;boolean unlocked=p.unlocked(a);
+                panel(x,y,492,82,unlocked?0xffd1e8c3:0xffe6d9bb,unlocked?0xff659b59:0xffbda56c);
+                text(unlocked?"★":"◇",x+12,y+30,22,unlocked?0xff579854:0xffb27d38,true);text(a.title,x+46,y+27,18,DARK,true);
+                wrap(a.description,x+46,y+48,365,13,DARK,2);
+                text(Math.min(p.progress(a),a.target)+"/"+a.target,x+420,y+28,13,DARK,true);
+                bar(x+46,y+69,410,7,(int)Math.min(p.progress(a),a.target),a.target,0xff69ac64);
+            }
+            text("Nagrody są lokalne. Samouczek nie wpływa na profil.",45,606,15,DARK,false);
+        }else{
+            for(int i=0;i<GameMode.values().length;i++){GameMode m=GameMode.values()[i];button(m.title,43+i*253,92,241,42,true,rankMode==m,()->{rankMode=m;rankDifficulty=m.difficulty(rankDifficulty);invalidate();});}
+            for(int i=0;i<Difficulty.values().length;i++){Difficulty d=Difficulty.values()[i];button(d.title,43+i*253,144,241,42,!rankMode.fixedDifficulty(),rankDifficulty==d,()->{rankDifficulty=d;invalidate();});}
+            text("TOP 3 • "+rankMode.title+" • "+rankDifficulty.title+" • tylko na tym urządzeniu",45,221,22,DARK,true);
+            List<Profile.Entry> rows=p.leaderboard(rankMode,rankDifficulty);
+            for(int i=0;i<3;i++){float y=242+i*100;panel(43,y,1000,90,0xffe6ebd0,0xff9aa778);
+                text("#"+(i+1),61,y+41,25,0xffa57627,true);
+                if(i>=rows.size()){text("Brak wyniku",119,y+46,21,DARK,false);continue;}
+                Profile.Entry e=rows.get(i);text(e.score()+" pkt",120,y+35,25,DARK,true);
+                text(PlayerClass.values()[e.playerClass().ordinal()].title+" • "+e.rounds()+" rund • "+e.wins()+" wygranych"+(e.won()?" • zwycięstwo":""),120,y+65,17,DARK,false);
+                if(e.mode()==GameMode.DAILY)text(java.time.LocalDate.ofEpochDay(e.day()).toString(),855,y+45,18,DARK,true);
+            }
+            text("Najdłuższe przetrwanie: "+p.bestEndless()+" rund • rekord dnia: "+p.dailyBest(utcDay())+" pkt",45,571,17,DARK,true);
+            text("Ranking lokalny. Wyniki nie są przesyłane do internetu.",45,604,15,DARK,false);
+        }
     }
     void codex(){
         rectangle(0,0,1100,650,0xcd15392e);
@@ -106,14 +164,15 @@ final class ArenaView extends View {
         wrap("Ogień + mróz = szok termiczny (4 obrażenia, osłona chroni). Trucizna + krwawienie = infekcja (3 HP, omija osłonę). Kombinacja zużywa oba efekty.",60,530,963,16,DARK,2);
         wrap("Dzwon oczyszczenia usuwa jeden negatywny efekt co 3 akcje. Osłona, leczenie i regeneracja nadal działają podczas walki.",60,578,963,16,DARK,2);
     }
-    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;formationOpen=false;recipePage=0;}
+    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;formationOpen=false;recipePage=0;alternatePage=false;}
     void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
     void pick(){
         header();panel(30,84,1040,70,0xec205748,0xff9fbda4);
         text("KLASA: "+g.playerClass.title,42,104,17,GOLD,true);
-        wrap(g.playerClass.description,253,103,790,15,CREAM,1);
+        wrap(g.playerClass.description,253,103,g.alternateStarters?635:790,15,CREAM,1);
+        if(g.alternateStarters)button(alternatePage?"Podstawowi":"Nowi ★",913,84,143,25,true,false,()->{alternatePage=!alternatePage;invalidate();});
         for(int i=0;i<PlayerClass.values().length;i++){PlayerClass pc=PlayerClass.values()[i];button(pc.title,42+i*204,112,194,35,true,g.playerClass==pc,()->action(g.chooseClass(pc)));}
-        for(int id=0;id<3;id++){int kind=id;Creature d=CREATURES.get(id);float x=30+id*352;
+        for(int i=0;i<3;i++){int id=alternatePage&&g.alternateStarters?12+i:i,kind=id;Creature d=CREATURES.get(id);float x=30+i*352;
             panel(x,163,335,420,0xf1f1e7cc,0xffbe9858);
             art.creature(c,id,x+167,304,230,false,false);
             centered(d.name(),x+167,421,27,DARK,true);centered(d.role()+" • HP "+d.hp()+" • ATK "+d.attack(),x+167,449,18,DARK,true);
@@ -270,8 +329,8 @@ final class ArenaView extends View {
         if(g.battle!=null)drawFight(g.battle.frames().get(g.battle.frames().size()-1),false);else header();
         rectangle(0,75,1100,575,0x9a102b25);panel(286,170,528,332,0xf21d5547,GOLD);
         String title=g.phase==Run.Phase.WON?"MISTRZ ARENY!":g.phase==Run.Phase.LOST?"KONIEC WYPRAWY":g.lastOutcome>0?"ZWYCIĘSTWO!":g.lastOutcome<0?"PORAŻKA":"REMIS";
-        centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+" / 10 • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
-        wrap(g.phase==Run.Phase.RESULT?"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę.":"Nowa wyprawa to nowy plecak i inne kombinacje.",326,320,450,19,CREAM,3);
+        centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+(g.mode==GameMode.ENDLESS?"":" / 10")+" • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
+        wrap(g.phase==Run.Phase.RESULT?(g.mode==GameMode.ENDLESS?"Bez końca • zagrożenie "+g.threat()+" • przygotuj następną rundę.":"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę."):(g.mode.title+" • "+g.score()+" pkt • "+(g.profileRecorded?"wynik zapisany":"wynik końcowy")),326,320,450,19,CREAM,2);
         if(g.battle!=null)button("RAPORT WALKI",326,355,448,42,true,false,()->{reportOpen=true;reportPage=0;focus=-1;invalidate();});
         if(tutorial!=null){button("ZAKOŃCZ TRENING",326,407,448,60,true,true,this::exitTutorial);return;}
         button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();action(g.nextRound());}else{menu=true;suspend();invalidate();}});
