@@ -21,7 +21,8 @@ public final class SmokeInstrumentation extends Instrumentation {
         float s=Math.min(view.getWidth()/1100f,view.getHeight()/650f);float px=(view.getWidth()-1100*s)/2+x*s,py=(view.getHeight()-650*s)/2+y*s;
         MotionEvent e=MotionEvent.obtain(down,now,action,px,py,0);try{if(!view.dispatchTouchEvent(e))throw new AssertionError("Touch not accepted");}finally{e.recycle();}
     }
-    void tap(float x,float y){runOnMainSync(()->{long t=SystemClock.uptimeMillis();event(MotionEvent.ACTION_DOWN,x,y,t,t);event(MotionEvent.ACTION_UP,x,y,t,t+20);});waitForIdleSync();SystemClock.sleep(90);waitForIdleSync();}
+    void tapNow(float x,float y){runOnMainSync(()->{long t=SystemClock.uptimeMillis();event(MotionEvent.ACTION_DOWN,x,y,t,t);event(MotionEvent.ACTION_UP,x,y,t,t+20);});}
+    void tap(float x,float y){tapNow(x,y);waitForIdleSync();SystemClock.sleep(90);waitForIdleSync();}
     void drag(float x,float y,float endX,float endY){runOnMainSync(()->{long t=SystemClock.uptimeMillis();event(MotionEvent.ACTION_DOWN,x,y,t,t);event(MotionEvent.ACTION_MOVE,endX,endY,t,t+20);event(MotionEvent.ACTION_UP,endX,endY,t,t+40);});waitForIdleSync();SystemClock.sleep(90);waitForIdleSync();}
     Run checkpoint(Run.Phase phase,int round)throws Exception{Run saved=activity.load();if(saved.phase!=phase||saved.round!=round)throw new AssertionError("Expected "+phase+" "+round+" got "+saved.phase+" "+saved.round);System.out.println("PACKBOUND CHECKPOINT "+saved.phase+" round="+saved.round+" gold="+saved.gold);return saved;}
     void screenshot(String name)throws Exception{
@@ -40,8 +41,11 @@ public final class SmokeInstrumentation extends Instrumentation {
             tap(330,386);g=checkpoint(Run.Phase.SHOP,1);if(g.offers[1]==null||!g.offers[1].frozen)throw new AssertionError("Freeze");
             int frozen=g.offers[1].kind;tap(140,596);g=checkpoint(Run.Phase.SHOP,1);if(g.offers[1].kind!=frozen||!g.offers[1].frozen)throw new AssertionError("Reroll");
             screenshot("04-pack");
-            tap(410,596);g=checkpoint(Run.Phase.BATTLE,1);if(g.battle==null||g.battle.frames().size()<2)throw new AssertionError("Battle");
-            screenshot("05-battle");tap(940,574);checkpoint(Run.Phase.RESULT,1);screenshot("06-result");
+            // Do not wait for UI idle during continuous battle animation: idle may occur only after results.
+            tapNow(410,596);g=checkpoint(Run.Phase.BATTLE,1);if(g.battle==null||g.battle.frames().size()<2)throw new AssertionError("Battle");
+            screenshot("05-battle");
+            if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);
+            waitForIdleSync();checkpoint(Run.Phase.RESULT,1);screenshot("06-result");
             tap(550,435);checkpoint(Run.Phase.SHOP,2);
             runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);checkpoint(Run.Phase.SHOP,2);screenshot("07-round-two-resume");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
