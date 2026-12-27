@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p screenshots
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell pm clear pl.packbound.arena.debug
+adb logcat -c
+adb shell am instrument -w -r pl.packbound.arena.debug.test/pl.packbound.arena.SmokeInstrumentation | tee screenshots/instrumentation.log
+for f in 01-menu 02-starters 03-shop 04-pack 05-battle 06-result 07-round-two-resume; do
+  adb exec-out run-as pl.packbound.arena.debug cat "files/$f.png" > "screenshots/$f.png" || true
+done
+grep -q 'PACKBOUND_SMOKE_PASS' screenshots/instrumentation.log
+! adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'

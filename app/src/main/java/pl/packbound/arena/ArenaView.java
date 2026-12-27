@@ -1,0 +1,162 @@
+package pl.packbound.arena;
+
+import android.graphics.*;
+import android.os.SystemClock;
+import android.view.*;
+import java.util.*;
+import static pl.packbound.arena.Catalog.*;
+
+final class ArenaView extends View {
+    private static final int CREAM=0xfffff2ce,TEAL=0xff1d5749,DARK=0xff163930,GOLD=0xffffc65e,MUTED=0xffc7d9c9,RED=0xffd76c58,GREEN=0xff8dde93;
+    static final float BX=618,BY=146,CELL=70;
+    final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
+    Run g;boolean menu=true;int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1;
+    boolean dragged;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
+    record Hit(RectF rect,Runnable action){}
+    ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
+    void suspend(){if(g!=null)host.store(g);}
+    void back(){if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void changed(){focus=-1;if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
+    void action(boolean ok){if(ok)changed();else host.notice("Ta akcja jest teraz niedostępna.");}
+    void rectangle(float x,float y,float w,float h,int color){p.setColor(color);c.drawRect(x,y,x+w,y+h,p);}
+    void round(float x,float y,float w,float h,float r,int color){p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,r,r,p);}
+    void outline(float x,float y,float w,float h,float r,int color,float stroke){p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(stroke);c.drawRoundRect(x,y,x+w,y+h,r,r,p);p.setStyle(Paint.Style.FILL);}
+    void panel(float x,float y,float w,float h,int color,int line){round(x+3,y+5,w,h,12,0x990c271e);round(x,y,w,h,12,color);outline(x,y,w,h,12,line,2);}
+    void text(String v,float x,float y,float size,int color,boolean bold){p.setTypeface(Typeface.create("sans-serif-condensed",bold?Typeface.BOLD:Typeface.NORMAL));p.setTextSize(size);p.setColor(color);c.drawText(v,x,y,p);}
+    void centered(String v,float x,float y,float size,int color,boolean bold){p.setTypeface(Typeface.create("sans-serif-condensed",bold?Typeface.BOLD:Typeface.NORMAL));p.setTextSize(size);while(p.measureText(v)>x*2&&size>10)p.setTextSize(--size);text(v,x-p.measureText(v)/2,y,size,color,bold);}
+    void wrap(String s,float x,float y,float max,float size,int color,int lines){p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.NORMAL));p.setTextSize(size);String line="";int n=0;for(String word:s.split(" ")){String next=line.isEmpty()?word:line+" "+word;if(p.measureText(next)>max&&!line.isEmpty()){text(line,x,y,size,color,false);y+=size*1.25f;line=word;if(++n>=lines)return;}else line=next;}if(n<lines&&!line.isEmpty())text(line,x,y,size,color,false);}
+    void hit(float x,float y,float w,float h,Runnable r){hits.add(new Hit(new RectF(x,y,x+w,y+h),r));}
+    void button(String label,float x,float y,float w,float h,boolean enabled,boolean primary,Runnable r){
+        int col=enabled?(primary?0xffd89a39:0xff2e715e):0xff6d8077;panel(x,y,w,h,col,primary?0xfff2d578:0xff9fbaa3);
+        p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));float size=18;p.setTextSize(size);while(p.measureText(label)>w-10&&size>10)p.setTextSize(--size);text(label,x+(w-p.measureText(label))/2,y+h*.54f+size*.22f,size,CREAM,true);if(enabled)hit(x,y,w,h,r);
+    }
+    void bar(float x,float y,float w,float h,int value,int max,int col){round(x,y,w,h,3,0xff142e29);float ratio=Math.max(0,Math.min(1,value/(float)Math.max(1,max)));if(ratio>0)round(x+1,y+1,(w-2)*ratio,h-2,2,col);}
+    void coin(float x,float y){p.setColor(GOLD);c.drawCircle(x,y,13,p);p.setColor(0xffa46e28);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawCircle(x,y,9,p);p.setStyle(Paint.Style.FILL);text("G",x-5,y+5,14,0xff704a20,true);}
+    void heart(float x,float y,boolean alive){p.setColor(alive?0xffee8b7b:0xff667c71);Path path=new Path();path.moveTo(x,y+11);path.cubicTo(x-25,y-3,x-11,y-20,x,y-8);path.cubicTo(x+11,y-20,x+25,y-3,x,y+11);path.close();c.drawPath(path,p);}
+    void header(){
+        round(12,9,1076,61,14,0xf21a473a);text("PACKBOUND",30,34,20,CREAM,true);
+        text("Runda "+g.round+"/"+Run.MAX_ROUNDS,30,55,14,MUTED,false);
+        coin(240,39);text(""+g.gold,258,45,22,GOLD,true);
+        for(int i=0;i<5;i++)heart(337+i*31,39,i<g.hearts);
+        text("Wygrane "+g.wins+"/"+Run.WIN_TARGET,520,45,22,CREAM,true);
+        button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
+    }
+    @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
+        if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->shop();case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
+    }
+    void main(){
+        rectangle(0,0,1100,650,0x55182c20);
+        for(int id=0;id<3;id++)art.creature(c,id,640+id*173,330,190,false,false);
+        panel(38,95,475,465,0xef1c5041,GOLD);
+        text("PACKBOUND",64,167,47,CREAM,true);text("ARENA",64,215,42,GOLD,true);
+        wrap("Zbierz kompanię stworzeń. Ułóż plecak. Wygraj automatyczne bitwy.",64,255,424,23,CREAM,3);
+        button("KONTYNUUJ",64,345,422,56,host.hasSave(),true,()->{try{g=host.load();menu=false;resetSelection();resetAnimation();changed();}catch(Exception e){host.notice("Nie można odczytać zapisu.");}});
+        button("NOWA ROZGRYWKA",64,412,422,56,true,false,()->host.newRun(()->{g=new Run(System.nanoTime());menu=false;resetSelection();changed();}));
+        button("AKTUALIZACJE",64,480,422,46,true,false,host::checkUpdates);
+        text("Offline • alpha 0.1.0",64,548,15,MUTED,false);
+    }
+    void resetSelection(){selectedUid=selectedUnit=dragUid=-1;dragged=false;}
+    void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
+    void pick(){
+        header();panel(30,90,1040,54,0xec205748,0xff9fbda4);centered("Wybierz pierwszego towarzysza",550,125,27,CREAM,true);
+        for(int id=0;id<3;id++){int kind=id;Creature d=CREATURES.get(id);float x=30+id*352;
+            panel(x,163,335,420,0xf1f1e7cc,0xffbe9858);
+            art.creature(c,id,x+167,304,230,false,false);
+            centered(d.name(),x+167,421,27,DARK,true);centered(d.role()+" • HP "+d.hp()+" • ATK "+d.attack(),x+167,449,18,DARK,true);
+            wrap(d.description(),x+17,477,302,17,DARK,2);
+            button("WYBIERZ",x+17,519,301,47,true,true,()->action(g.pick(kind)));
+        }
+    }
+    int cellX(float x){return (int)Math.floor((x-BX)/CELL);}
+    int cellY(float y){return (int)Math.floor((y-BY)/CELL);}
+    boolean inPack(float x,float y){return x>=BX&&x<BX+Run.COLS*CELL&&y>=BY&&y<BY+Run.ROWS*CELL;}
+    void shop(){
+        rectangle(0,76,1100,574,0x9b14392f);header();
+        panel(20,81,535,163,0xeaf0e7ce,0xffa88953);text("DRUŻYNA   •   kolejność od przodu",32,104,17,DARK,true);
+        for(int i=0;i<Run.SLOTS;i++){int slot=i;float x=32+i*171;Run.Unit u=g.team[i];panel(x,113,160,119,selectedUnit==i?0xffffe0a0:0xffdce7d2,selectedUnit==i?GOLD:0xff9ab297);
+            text(i==0?"PRZÓD":i==1?"ŚRODEK":"TYŁ",x+8,132,11,DARK,true);
+            if(u==null){centered("+",x+80,187,44,0xff6b9b80,true);text("Wolne miejsce",x+25,217,14,DARK,false);}
+            else{Run.Stats st=g.stats(i);art.creature(c,u.kind,x+46,180,90,false,false);text(u.def().name(),x+91,158,13,DARK,true);text("★"+u.rank(),x+91,174,13,0xffa57627,true);text("HP "+st.hp(),x+91,192,15,DARK,true);text("ATK "+st.attack(),x+91,210,15,DARK,true);}
+            hit(x,113,160,119,()->{if(selectedUnit>=0&&selectedUnit!=slot){action(g.swap(selectedUnit,slot));selectedUnit=-1;selectedUid=-1;}else{selectedUnit=selectedUnit==slot?-1:slot;selectedUid=-1;invalidate();}});}
+        panel(20,254,535,305,0xf0f0e7ce,0xffa88953);text("SKLEP",32,280,22,DARK,true);text("Stuknij +, zamroź kłódką",211,280,14,0xff557466,false);
+        for(int i=0;i<Run.OFFERS;i++){int idx=i;float x=32+(i%2)*257,y=290+(i/2)*126;Run.Offer o=g.offers[i];panel(x,y,245,118,o!=null&&o.frozen?0xffc7e9ef:0xffe7e1c9,0xffad9465);if(o==null){centered("Sprzedane",x+122,y+68,18,DARK,false);continue;}int cost=o.price();
+            if(o.creature)art.creature(c,o.kind,x+44,y+54,88,false,false);else{round(x+8,y+12,68,68,9,ArenaArt.color(ITEMS.get(o.kind).kind()));art.icon(c,ITEMS.get(o.kind).kind(),x+16,y+20,52);}
+            wrap(o.title(),x+87,y+24,145,16,DARK,2);String stat=o.creature?"HP "+CREATURES.get(o.kind).hp()+" • ATK "+CREATURES.get(o.kind).attack():"Rozmiar "+ITEMS.get(o.kind).shape().length+" pól";
+            text(stat,x+87,y+59,13,DARK,false);
+            button(o.frozen?"Zamroż.":"Zamroź",x+8,y+80,92,32,true,false,()->action(g.freeze(idx)));
+            button("Kup • "+cost+" G",x+106,y+80,131,32,g.gold>=cost,true,()->action(g.buy(idx)));
+            hit(x+80,y+8,154,65,()->host.notice(o.creature?CREATURES.get(o.kind).description():ITEMS.get(o.kind).description()));
+        }
+        button("Odśwież • 1 G",20,568,244,56,g.gold>0,false,()->action(g.reroll()));
+        button("WALCZ",274,568,281,56,g.units()>0,true,()->{if(g.startBattle()){resetSelection();resetAnimation();changed();}});
+        pack();
+    }
+    void pack(){
+        panel(567,81,513,543,0xf0f1e4c4,0xffa88953);text("PLECAK",585,108,23,DARK,true);text("Kolor strefy = właściciel przedmiotu",585,128,14,DARK,false);
+        int[] zone={0xffa4c99d,0xffc4c6a5,0xffa7c7d6};
+        for(int x=0;x<Run.COLS;x++)for(int y=0;y<Run.ROWS;y++){float px=BX+x*CELL,py=BY+y*CELL;round(px+1,py+1,CELL-3,CELL-3,5,zone[x/2]);outline(px+1,py+1,CELL-3,CELL-3,5,0xff788e79,1);final int a=x,b=y;hit(px,py,CELL,CELL,()->tapCell(a,b));}
+        for(Run.Placed it:g.pack)drawItem(it,it.x,it.y,it.uid==selectedUid,false);
+        if(dragged&&dragUid>0&&inPack(dragX,dragY)){Run.Placed it=g.byId(dragUid);int x=cellX(dragX)-grabX,y=cellY(dragY)-grabY;if(it!=null){boolean valid=g.canPlace(it.kind,x,y,it.rot,it.uid);drawItem(it,x,y,true,true);for(int[] a:it.cells())outline(BX+(x+a[0])*CELL+2,BY+(y+a[1])*CELL+2,CELL-4,CELL-4,5,valid?GREEN:RED,4);}}
+        Run.Placed sel=g.byId(selectedUid);
+        if(sel!=null){text(sel.def().name()+" • Strefa "+(sel.owner()+1),585,521,18,DARK,true);wrap(sel.def().description()+(g.synergy(sel)>0?" • AKTYWNA SYNERGIA ×"+g.synergy(sel):""),585,542,478,13,DARK,2);
+            button("Obróć ↻",585,564,230,43,true,false,()->action(g.rotate(selectedUid)));button("Sprzedaj",825,564,230,43,true,false,()->{if(g.sellItem(selectedUid)){selectedUid=-1;changed();}});
+        }else if(selectedUnit>=0&&g.team[selectedUnit]!=null){Run.Unit u=g.team[selectedUnit];text(u.def().name()+" ★"+u.rank()+" • "+u.copies+"/5 kopii",585,521,17,DARK,true);wrap(u.def().description(),585,542,478,14,DARK,2);button("Sprzedaj towarzysza",585,564,470,43,g.units()>1,false,()->{if(g.sellUnit(selectedUnit)){selectedUnit=-1;changed();}});}
+        else{wrap("Przeciągnij przedmiot na siatce. Dwie kolumny należą do jednego stworzenia; sąsiednie runy i zioła uruchamiają synergie.",585,525,477,15,DARK,4);}
+    }
+    void drawItem(Run.Placed it,int x,int y,boolean sel,boolean ghost){
+        int[][] cells=it.cells();int maxX=0,maxY=0;for(int[] cell:cells){maxX=Math.max(maxX,cell[0]);maxY=Math.max(maxY,cell[1]);float px=BX+(x+cell[0])*CELL,py=BY+(y+cell[1])*CELL;if(px<BX||py<BY||px>=BX+Run.COLS*CELL||py>=BY+Run.ROWS*CELL)continue;
+            int color=ArenaArt.color(it.def().kind());if(ghost)color=(color&0x00ffffff)|0xaa000000;
+            round(px+3,py+3,CELL-7,CELL-7,7,color);outline(px+3,py+3,CELL-7,CELL-7,7,sel?GOLD:0xfff3e7c7,sel?3:1.6f);}
+        float ix=BX+(x+cells[0][0])*CELL+12,iy=BY+(y+cells[0][1])*CELL+12;if(ix>=BX&&iy>=BY&&ix<BX+Run.COLS*CELL&&iy<BY+Run.ROWS*CELL){art.icon(c,it.def().kind(),ix,iy,45);if(g.synergy(it)>0){round(ix+32,iy-6,23,23,10,GREEN);text("+"+g.synergy(it),ix+36,iy+10,13,DARK,true);}}
+    }
+    void tapCell(int x,int y){Run.Placed p=g.itemAt(x,y);
+        if(p!=null){selectedUid=selectedUid==p.uid?-1:p.uid;selectedUnit=-1;invalidate();}
+        else if(selectedUid>0){Run.Placed s=g.byId(selectedUid);if(s!=null)action(g.move(s.uid,x,y,s.rot));}}
+    void updateFrame(){
+        if(g.battle==null)g.battle=BattleEngine.fight(g,g.battleSeed);
+        long now=SystemClock.uptimeMillis();long interval=210/speed;
+        if(now-frameStart>=interval&&battleCursor<g.battle.frames().size()-1){battleCursor++;frameStart=now;}
+        if(battleCursor>=g.battle.frames().size()-1&&now-frameStart>650/speed){g.resolveBattle();changed();}
+    }
+    float fighterX(int side,int slot){return side==0?433-slot*150:667+slot*150;}
+    void drawFight(BattleEngine.Frame fr,boolean anim){
+        header();panel(20,82,1060,46,0xd91b5144,0xffb6cfae);centered(fr.message(),550,112,22,CREAM,true);
+        for(int side=0;side<2;side++)for(int i=0;i<3;i++){int id=g.battle.kinds()[side][i];if(id<0)continue;int hp=fr.hp()[side][i],max=g.battle.maxHp()[side][i];float x=fighterX(side,i),y=323;
+            if(anim&&fr.side()==side&&fr.actor()==i&&hp>0){float t=Math.min(1,(SystemClock.uptimeMillis()-frameStart)/(float)Math.max(1,210/speed));x+=(side==0?1:-1)*34*(float)Math.sin(t*Math.PI);}
+            p.setColor(0x80243624);c.drawOval(x-64,402,x+64,424,p);
+            if(fr.shields()[side][i]>0){p.setColor(0x709ad8f8);c.drawCircle(x,y,78,p);outline(x-78,y-78,156,156,78,0xff93d4fa,3);}
+            art.creature(c,id,x,y,168,side==1,hp<=0);
+            round(x-66,428,132,71,8,0xe71a473a);centered(CREATURES.get(id).name(),x,448,16,CREAM,true);
+            bar(x-57,455,114,12,hp,max,hp>0?GREEN:RED);centered(hp+" / "+max+" HP",x,485,14,CREAM,true);
+            if(anim&&fr.targetSide()==side&&fr.target()==i&&fr.damage()!=0){text((fr.damage()>0?"−":"+")+Math.abs(fr.damage()),x-15,240,30,fr.damage()>0?RED:GREEN,true);}
+        }
+    }
+    void battle(){
+        updateFrame();if(g.phase!=Run.Phase.BATTLE){result();return;}
+        BattleEngine.Frame fr=g.battle.frames().get(Math.min(battleCursor,g.battle.frames().size()-1));drawFight(fr,true);
+        panel(20,519,1060,110,0xe71a473a,0xffb6cfae);text("AUTOMATYCZNA WALKA",42,551,20,CREAM,true);
+        bar(42,567,530,16,battleCursor+1,g.battle.frames().size(),GOLD);
+        button("Tempo ×"+speed,625,543,190,60,true,false,()->{speed=speed==1?2:speed==2?4:1;invalidate();});
+        button("Pomiń",831,543,228,60,true,true,()->{if(g.resolveBattle())changed();});postInvalidateOnAnimation();
+    }
+    void result(){
+        if(g.battle!=null)drawFight(g.battle.frames().get(g.battle.frames().size()-1),false);else header();
+        rectangle(0,75,1100,575,0x9a102b25);panel(286,170,528,332,0xf21d5547,GOLD);
+        String title=g.phase==Run.Phase.WON?"MISTRZ ARENY!":g.phase==Run.Phase.LOST?"KONIEC WYPRAWY":g.lastOutcome>0?"ZWYCIĘSTWO!":g.lastOutcome<0?"PORAŻKA":"REMIS";
+        centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+" / 10 • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
+        wrap(g.phase==Run.Phase.RESULT?"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę.":"Nowa wyprawa to nowy plecak i inne kombinacje.",326,320,450,19,CREAM,3);
+        button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();action(g.nextRound());}else{menu=true;suspend();invalidate();}});
+    }
+    @Override public boolean onTouchEvent(MotionEvent e){
+        float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;int k=e.getActionMasked();
+        if(k==MotionEvent.ACTION_DOWN){requestFocus();downX=x;downY=y;dragUid=-1;dragged=false;if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}return true;}
+        if(k==MotionEvent.ACTION_MOVE&&dragUid>0){if(Math.hypot(x-downX,y-downY)>8)dragged=true;dragX=x;dragY=y;if(dragged)invalidate();return true;}
+        if(k==MotionEvent.ACTION_UP){focus=-1;if(dragged&&dragUid>0){Run.Placed it=g.byId(dragUid);if(it!=null){selectedUid=it.uid;selectedUnit=-1;if(inPack(x,y))action(g.move(it.uid,cellX(x)-grabX,cellY(y)-grabY,it.rot));}dragUid=-1;dragged=false;invalidate();performClick();return true;}
+            dragUid=-1;for(Hit h:new ArrayList<>(hits))if(h.rect().contains(x,y)){h.action().run();performClick();break;}return true;}
+        if(k==MotionEvent.ACTION_CANCEL){dragged=false;dragUid=-1;invalidate();}return true;
+    }
+    @Override public boolean performClick(){super.performClick();return true;}
+    @Override public boolean onKeyDown(int key,KeyEvent e){if(hits.isEmpty())return super.onKeyDown(key,e);
+        switch(key){case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_DPAD_DOWN:focus=(focus+1)%hits.size();invalidate();return true;case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_DPAD_UP:focus=Math.floorMod(focus-1,hits.size());invalidate();return true;case KeyEvent.KEYCODE_BUTTON_A:case KeyEvent.KEYCODE_DPAD_CENTER:case KeyEvent.KEYCODE_ENTER:if(focus>=0&&focus<hits.size())hits.get(focus).action().run();return true;case KeyEvent.KEYCODE_BUTTON_B:back();return true;default:return super.onKeyDown(key,e);}}
+}

@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'pl.packbound.arena'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'pl.packbound.arena'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0-alpha'
+        testInstrumentationRunner 'pl.packbound.arena.SmokeInstrumentation'
+    }
+    signingConfigs {
+        if (System.getenv('PACKBOUND_KEYSTORE_PATH') && System.getenv('PACKBOUND_RELEASE_PASSWORD')) {
+            release {
+                storeFile file(System.getenv('PACKBOUND_KEYSTORE_PATH'))
+                storeType 'PKCS12'
+                storePassword System.getenv('PACKBOUND_RELEASE_PASSWORD')
+                keyAlias 'packbound-release'
+                keyPassword System.getenv('PACKBOUND_RELEASE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug'; resValue 'string','launcher_name','Packbound Dev' }
+        release { minifyEnabled false; resValue 'string','launcher_name','Packbound Arena'; if (signingConfigs.findByName('release') != null) signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation project(':core') }
