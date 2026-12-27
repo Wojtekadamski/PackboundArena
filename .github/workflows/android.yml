@@ -42,13 +42,19 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: bash scripts/smoke-android.sh
+          script: bash scripts/smoke-android.sh && bash scripts/gameplay-android.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Android-smoke-screenshots
           path: screenshots/
           if-no-files-found: ignore
+      - name: Upload gameplay video
+        uses: actions/upload-artifact@v4
+        with:
+          name: PackboundArena-gameplay
+          path: gameplay/PackboundGameplay.mp4
+          if-no-files-found: error
   release:
     if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')))
     needs: build
@@ -77,7 +83,12 @@ jobs:
           bash gradlew :app:assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk PackboundArena.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs PackboundArena.apk
-      - name: Publish APK
+      - name: Download verified gameplay
+        uses: actions/download-artifact@v4
+        with:
+          name: PackboundArena-gameplay
+          path: gameplay
+      - name: Publish APK and gameplay
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,6 +100,7 @@ jobs:
             echo "Release already exists; refusing to overwrite version."
             exit 0
           fi
-          gh release create "$tag" PackboundArena.apk --target "$GITHUB_SHA" --prerelease --title "Packbound Arena ${version}" --generate-notes
+          gh release create "$tag" PackboundArena.apk gameplay/PackboundGameplay.mp4 --target "$GITHUB_SHA" --prerelease --title "Packbound Arena ${version}" --generate-notes
+
 
 

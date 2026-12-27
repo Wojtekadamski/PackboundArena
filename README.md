@@ -1,9 +1,11 @@
 # Packbound Arena
 Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera stworzenie, buduje drużynę do czterech stworzeń, kupuje i obraca przedmioty na siatce plecaka, wykorzystuje synergie, a następnie ogląda automatyczne starcia z AI. Inspiracją są mechaniki autobattlerów i gier przestrzennego ekwipunku, nie ich grafiki ani gotowy kod.
 
-## Grywalna alpha 0.7.0
+## Grywalna alpha 0.8.0
 - 30 ilustrowanych stworzeń i 18 odmiennych zdolności. Trzy pozycje drużyny na start, od rundy 6 czwarta po zakupie rozbudowy za 8 G, rekrutacja, sprzedaż, zamiana miejsc i ewolucje (3 kopie = ranga 2, 5 kopii = ranga 3 z dodatkowym pancerzem i szybkością).
 - Interaktywny samouczek w menu: osiem kroków z prawdziwymi akcjami, niezależny od zapisu kampanii. Bestiariusz 6 frakcji po 5 stworzeń. Dwa różne stworzenia tej samej frakcji aktywują premię, trzy ją podwajają (HP, atak, osłona, szybkość, regeneracja lub pancerz).
+- Rangi przedmiotów: I (1 kopia), II (2 kopie; trzecia dalej zwiększa statystyki), III (4 kopie). Zakup automatyczny ulepsza istniejący przedmiot, przeciąganie do wolnego pola pozwala zachować osobne kopie, a upuszczenie na duplikat lub przycisk Ulepsz scala kopie. Statystyki podstawowe rosną, specjalne efekty zachowują swoje działanie; crafting dziedziczy wyższy poziom składników. Magazyn przechowuje rangę. Przeciwnicy AI również ulepszają ekwipunek.
+- Osobny interaktywny samouczek kuźni dostępny w oknie Receptury; nie modyfikuje prawdziwego zapisu. Gotowe receptury wyświetlane na górze, pozostałe wskazują brak składnika, magazyn, konieczność przysunięcia, brak miejsca lub złota. Dotknij karty, by podświetlić składniki, a obrazka wyniku, by poznać jego działanie. Szczegóły Info pokazują statystyki, efekty i właściciela przedmiotu.
 - Zakup przez przeciąganie ze sklepu: stworzenie na dokładny slot drużyny, przedmiot na konkretne pole plecaka z podglądem kolizji. Można także wybrać kartę, obrócić przed zakupem i stuknąć miejsce docelowe.
 - Magazyn 4 przedmiotów: przeciągnij z plecaka lub sklepu na przycisk Magazyn; otwórz go, aby przeciągać przedmioty z powrotem, obracać, zmieniać miejsca i sprzedawać. Przedmioty w magazynie nie dają statystyk, synergii ani receptur. Gdy plecak pełny, zakup automatyczny korzysta z wolnego miejsca w magazynie; gdy oba pełne, transakcja nie pobiera złota.
 - Skupienie sklepu: mieszane (2/2), stworzenia (3/1) i ekwipunek (1/3); działa na kolejne odświeżenie lub rundę. Zamrożone oferty nie znikają.
@@ -34,6 +36,7 @@ Oryginalne zasoby ImageGen: jasna arena karawany w leśnym miasteczku (1100×650
 
 ## Następne etapy
 Dalsze rozszerzanie offline, zawartość, balans i wyzwania. Multiplayer odłożony., tryby rozgrywki, ewentualnie asynchroniczne pojedynki z drużynami graczy. Pierwsza wersja działa offline przeciwko AI – nie jest grą multiplayer.
+
 
 
 

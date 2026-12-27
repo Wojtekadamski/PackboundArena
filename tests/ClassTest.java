@@ -16,7 +16,7 @@ public final class ClassTest {
             if(r.round>=4)r.chooseFormation(r.team[0]!=null&&r.team[0].def().armor()>0?Formation.VANGUARD:Formation.FLANK);
             for(int tries=0;tries<8&&r.gold>=2;tries++){
                 boolean purchased=false;
-                for(int i=0;i<4;i++){Run.Offer o=r.offers[i];if(o!=null&&o.price()<=r.gold&&(o.creature||r.firstFit(o.kind)!=null)){if(r.buy(i)){purchased=true;break;}}}
+                for(int i=0;i<4;i++){Run.Offer o=r.offers[i];if(o!=null&&o.price()<=r.gold&&(o.creature||r.upgradeTarget(o.kind)>=0||r.firstFit(o.kind)!=null)){if(r.buy(i)){purchased=true;break;}}}
                 if(!purchased&&!r.reroll())break;
             }
             for(Run.Placed it:new ArrayList<>(r.pack)){
@@ -72,4 +72,5 @@ public final class ClassTest {
         System.out.println("PASS "+checks+" class, formation, capacity, craft, replay and AI checks; class-aware runs won "+won+"/40");
     }
 }
+
 

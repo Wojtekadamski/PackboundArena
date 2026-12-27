@@ -58,7 +58,9 @@ final class TacticalAI {
                 }
             }
             if(best<0)break;
-            r.pack.add(new Run.Placed(r.nextUid++,best,bx,by,br));budget-=ITEMS.get(best).cost();
+            Run.Placed upgrade=null;if(rules>=7&&round>=4)for(Run.Placed it:r.pack)if(it.kind==best&&it.owner()==bx/2&&it.copies<4&&(upgrade==null||it.copies>upgrade.copies))upgrade=it;
+            if(upgrade!=null)upgrade.copies++;else r.pack.add(new Run.Placed(r.nextUid++,best,bx,by,br));budget-=ITEMS.get(best).cost();
         }return r;
     }
 }
+

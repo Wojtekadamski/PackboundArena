@@ -15,8 +15,10 @@ public final class Run {
         public Faction faction(){return Catalog.faction(kind);}
     }
     public static final class Placed {
-        public final int uid,kind;public int x,y,rot;
-        Placed(int uid,int kind,int x,int y,int rot){this.uid=uid;this.kind=kind;this.x=x;this.y=y;this.rot=rot;}
+        public final int uid,kind;public int x,y,rot,copies=1;
+        Placed(int uid,int kind,int x,int y,int rot){this(uid,kind,x,y,rot,1);}
+        Placed(int uid,int kind,int x,int y,int rot,int copies){this.uid=uid;this.kind=kind;this.x=x;this.y=y;this.rot=rot;this.copies=copies;}
+        public int rank(){return itemRank(copies);}
         public Item def(){return ITEMS.get(kind);}
         public int owner(){return Math.min(SLOTS-1,x/2);}
         public int[][] cells(){return shape(kind,rot);}
@@ -26,7 +28,15 @@ public final class Run {
         public final String title;public final int creatures;
         ShopFocus(String title,int creatures){this.title=title;this.creatures=creatures;}
     }
-    public record Stored(int uid,int kind,int rot){public Item def(){return ITEMS.get(kind);}public int[][] cells(){return shape(kind,rot);}}
+    public record Stored(int uid,int kind,int rot,int copies){
+        public Stored(int uid,int kind,int rot){this(uid,kind,rot,1);}
+        public Item def(){return ITEMS.get(kind);}public int[][] cells(){return shape(kind,rot);}public int rank(){return itemRank(copies);}
+    }
+    public static int itemRank(int copies){return copies>=4?3:copies>=2?2:1;}
+    public static int upgradedStat(int base,int copies){
+        if(base<=0||copies<2)return base;int pct=copies>=4?220:copies==3?160:100;return base+(base*pct+99)/100;
+    }
+    public static int upgradedSpeed(int base,int copies){return base<=0?base:base+itemRank(copies)-1;}
     public static final class Offer {
         public final boolean creature;public final int kind;public boolean frozen;
         Offer(boolean creature,int kind){this.creature=creature;this.kind=kind;}
@@ -42,7 +52,7 @@ public final class Run {
     public Phase phase=Phase.PICK;public int round=1,gold=10,hearts=5,wins,losses,draws,nextUid=1;public long rng,battleSeed;
     public GameMode mode=GameMode.STANDARD;public Difficulty difficulty=Difficulty.NORMAL;public long day,runId;public int peakRank=1;public boolean profileRecorded,alternateStarters;
     public PlayerClass playerClass=PlayerClass.ADVENTURER;public Formation formation=Formation.BALANCED;public int cols=COLS;
-    public int lastOutcome,rows=ROWS,battleRules=6,craftCount;public BattleEngine.Result battle;
+    public int lastOutcome,rows=ROWS,battleRules=7,craftCount;public BattleEngine.Result battle;
     public Run(long seed){rng=seed==0?0x4f4f3e19acde1245L:seed;runId=rng;}
     public boolean configure(GameMode mode,Difficulty difficulty,long day,long id,boolean alternate){
         if(phase!=Phase.PICK||mode==null||difficulty==null||id==0||mode==GameMode.DAILY&&(day<0||day>3000000))return false;
@@ -99,11 +109,11 @@ public final class Run {
         Set<Integer> distinct=new HashSet<>();for(Unit u:team)if(u!=null&&u.faction()==f)distinct.add(u.kind);return distinct.size();
     }
     public int factionLevel(int slot){Unit u=team[slot];return u==null?0:Math.max(0,factionCount(u.faction())-1);}
-    public Stats stats(int slot){return stats(slot,5);}
+    public Stats stats(int slot){return stats(slot,7);}
     Stats stats(int slot,int rules){
         Unit u=team[slot];if(u==null)return new Stats(0,0,0,0,0,0,0,0,0);
         Creature d=u.def();int rank=u.rank(),hp=d.hp()+(rank-1)*6,atk=d.attack()+(rank-1)*2,armor=d.armor(),cd=d.cooldown(),syn=0,guard=0,regen=0,burn=0,frost=0;
-        for(Placed p:pack)if(p.owner()==slot){Item i=p.def();hp+=i.hp();atk+=i.attack();armor+=i.armor();cd-=i.speed();int n=synergy(p,rules);syn+=n;
+        for(Placed p:pack)if(p.owner()==slot){Item i=p.def();int copies=rules>=7?p.copies:1;hp+=upgradedStat(i.hp(),copies);atk+=upgradedStat(i.attack(),copies);armor+=upgradedStat(i.armor(),copies);cd-=upgradedSpeed(i.speed(),copies);int n=synergy(p,rules);syn+=n;
             if(i.kind()==Kind.ARCANE)atk+=n*2;if(i.kind()==Kind.HERB)hp+=n*2;
             if(rules>=2){if(i.kind()==Kind.TOOL)cd-=n;if(i.kind()==Kind.SHIELD)armor+=n;if(i.kind()==Kind.FOOD)hp+=2*n;
                 switch(p.kind){case 18:burn+=2;break;case 19:guard+=4;break;case 20:regen+=2;break;case 22:guard+=6;break;case 23:regen+=4;break;case 24:frost++;break;case 26:burn+=3;regen+=2;break;case 27:guard+=5;regen+=3;break;}
@@ -151,11 +161,40 @@ public final class Run {
         ArrayList<CraftOption> result=new ArrayList<>();Placed a=byId(uid);if(a==null||phase!=Phase.SHOP)return result;
         for(Placed b:pack){CraftOption c=getCraft(a,b);if(c!=null)result.add(c);}return result;
     }
+    public enum CraftState { READY, GOLD, SEPARATED, NO_ROOM, STASH, MISSING }
+    public record CraftHint(Recipe recipe,CraftState state,int firstUid,int secondUid,int fee,CraftOption option){}
+    public boolean hasPackKind(int kind){for(Placed p:pack)if(p.kind==kind)return true;return false;}
+    public boolean hasStoredKind(int kind){for(Stored s:stash)if(s!=null&&s.kind()==kind)return true;return false;}
+    public CraftHint inspectRecipe(Recipe recipe){return inspectRecipe(recipe,-1);}
+    public CraftHint inspectRecipe(Recipe recipe,int preferredUid){
+        int aId=-1,bId=-1,nearA=-1,nearB=-1;
+        for(Placed a:pack)if(a.kind==recipe.first()){
+            if(aId<0||a.uid==preferredUid)aId=a.uid;
+            for(Placed b:pack)if(b.kind==recipe.second()&&a.uid!=b.uid&&(preferredUid<0||a.uid==preferredUid||b.uid==preferredUid)){
+                aId=a.uid;bId=b.uid;
+                if(adjacent(a,b)){
+                    nearA=a.uid;nearB=b.uid;CraftOption option=getCraft(a,b);
+                    if(option!=null)return new CraftHint(recipe,gold>=craftFee(recipe)?CraftState.READY:CraftState.GOLD,a.uid,b.uid,craftFee(recipe),option);
+                }
+            }
+        }
+        if(nearA>=0)return new CraftHint(recipe,CraftState.NO_ROOM,nearA,nearB,craftFee(recipe),null);
+        if(aId>=0&&bId>=0)return new CraftHint(recipe,CraftState.SEPARATED,aId,bId,craftFee(recipe),null);
+        for(Placed b:pack)if(b.kind==recipe.second()&&(bId<0||b.uid==preferredUid))bId=b.uid;
+        boolean haveA=aId>=0||hasStoredKind(recipe.first()),haveB=bId>=0||hasStoredKind(recipe.second());
+        return new CraftHint(recipe,haveA&&haveB?CraftState.STASH:CraftState.MISSING,aId,bId,craftFee(recipe),null);
+    }
+    public CraftHint suggestRecipe(int uid){
+        Placed it=byId(uid);if(it==null)return null;CraftHint best=null;
+        for(Recipe r:RECIPES)if(r.first()==it.kind||r.second()==it.kind){CraftHint h=inspectRecipe(r,uid);if(best==null||h.state().ordinal()<best.state().ordinal())best=h;}
+        return best;
+    }
+    public int readyRecipeCount(){int n=0;for(Recipe r:RECIPES)if(inspectRecipe(r).state()==CraftState.READY)n++;return n;}
     public boolean craft(int firstUid,int secondUid){
         if(phase!=Phase.SHOP)return false;Placed a=byId(firstUid),b=byId(secondUid);CraftOption c=getCraft(a,b);
         if(c==null||gold<craftFee(c.recipe()))return false;
         // Atomic transaction: placement and gold checked before changing inventory.
-        gold-=craftFee(c.recipe());pack.remove(a);pack.remove(b);pack.add(new Placed(nextUid++,c.recipe().result(),c.x(),c.y(),c.rot()));craftCount++;return true;
+        gold-=craftFee(c.recipe());pack.remove(a);pack.remove(b);pack.add(new Placed(nextUid++,c.recipe().result(),c.x(),c.y(),c.rot(),Math.max(a.copies,b.copies)));craftCount++;return true;
     }
     void fillOffers(boolean preserve){
         int tier=Math.min(3,1+(round-1)/4);
@@ -170,11 +209,34 @@ public final class Run {
     public int stashCount(){int n=0;for(Stored s:stash)if(s!=null)n++;return n;}
     public int freeStash(){for(int i=0;i<STASH_SLOTS;i++)if(stash[i]==null)return i;return -1;}
     public Stored stored(int slot){return slot>=0&&slot<STASH_SLOTS?stash[slot]:null;}
+    public int storedSlotForUid(int uid){for(int i=0;i<STASH_SLOTS;i++)if(stash[i]!=null&&stash[i].uid()==uid)return i;return -1;}
+    public int itemCopies(int uid){Placed p=byId(uid);if(p!=null)return p.copies;int slot=storedSlotForUid(uid);return slot>=0?stash[slot].copies():0;}
+    public int itemKind(int uid){Placed p=byId(uid);if(p!=null)return p.kind;int slot=storedSlotForUid(uid);return slot>=0?stash[slot].kind():-1;}
+    private void setCopies(int uid,int copies){Placed p=byId(uid);if(p!=null){p.copies=copies;return;}int slot=storedSlotForUid(uid);if(slot>=0){Stored s=stash[slot];stash[slot]=new Stored(s.uid(),s.kind(),s.rot(),copies);}}
+    private void removeItem(int uid){Placed p=byId(uid);if(p!=null){pack.remove(p);return;}int slot=storedSlotForUid(uid);if(slot>=0)stash[slot]=null;}
+    public boolean canMergeItems(int source,int target){
+        int a=itemCopies(source),b=itemCopies(target);return phase==Phase.SHOP&&source!=target&&a>0&&b>0&&itemKind(source)==itemKind(target)&&a+b<=4;
+    }
+    public boolean mergeItems(int source,int target){
+        if(!canMergeItems(source,target))return false;int copies=itemCopies(source)+itemCopies(target);setCopies(target,copies);removeItem(source);return true;
+    }
+    public int mergePartner(int uid){for(Placed p:pack)if(canMergeItems(p.uid,uid))return p.uid;for(Stored s:stash)if(s!=null&&canMergeItems(s.uid(),uid))return s.uid();return -1;}
+    public int upgradeTarget(int kind){
+        int uid=-1,best=0;for(Placed p:pack)if(p.kind==kind&&p.copies<4&&p.copies>best){uid=p.uid;best=p.copies;}
+        if(uid>=0)return uid;
+        for(Stored s:stash)if(s!=null&&s.kind()==kind&&s.copies()<4&&s.copies()>best){uid=s.uid();best=s.copies();}
+        return uid;
+    }
+    public boolean canUpgradeOffer(int i,int uid){Offer o=purchasable(i);return o!=null&&!o.creature&&itemKind(uid)==o.kind&&itemCopies(uid)>0&&itemCopies(uid)<4;}
+    public boolean upgradeOffer(int i,int uid){
+        if(!canUpgradeOffer(i,uid))return false;Offer o=offers[i];setCopies(uid,itemCopies(uid)+1);paid(i,o);return true;
+    }
     private Offer purchasable(int index){if(phase!=Phase.SHOP||index<0||index>=OFFERS)return null;Offer o=offers[index];return o!=null&&gold>=o.price()?o:null;}
     private void paid(int index,Offer o){gold-=o.price();offers[index]=null;}
-    public boolean canBuyItemAt(int i,int x,int y,int rot){Offer o=purchasable(i);return o!=null&&!o.creature&&canPlace(o.kind,x,y,rot,-1);}
+    public boolean canBuyItemAt(int i,int x,int y,int rot){Offer o=purchasable(i);Placed target=itemAt(x,y);
+        return o!=null&&!o.creature&&(target!=null&&canUpgradeOffer(i,target.uid)||canPlace(o.kind,x,y,rot,-1));}
     public boolean buyItemAt(int i,int x,int y,int rot){
-        if(!canBuyItemAt(i,x,y,rot))return false;Offer o=offers[i];
+        if(!canBuyItemAt(i,x,y,rot))return false;Placed target=itemAt(x,y);if(target!=null)return upgradeOffer(i,target.uid);Offer o=offers[i];
         pack.add(new Placed(nextUid++,o.kind,x,y,Math.floorMod(rot,4)));paid(i,o);return true;
     }
     public boolean canBuyCreatureAt(int i,int slot){Offer o=purchasable(i);if(o==null||!o.creature||slot<0||slot>=activeSlots())return false;
@@ -185,16 +247,16 @@ public final class Run {
         paid(i,o);return true;
     }
     public boolean buyToStash(int i,int slot,int rot){
-        Offer o=purchasable(i);if(o==null||o.creature||slot<0||slot>=STASH_SLOTS||stash[slot]!=null)return false;
+        Offer o=purchasable(i);if(o==null||o.creature||slot<0||slot>=STASH_SLOTS)return false;if(stash[slot]!=null)return upgradeOffer(i,stash[slot].uid());
         stash[slot]=new Stored(nextUid++,o.kind,Math.floorMod(rot,4));paid(i,o);return true;
     }
     public boolean stashItem(int uid,int slot){
         if(phase!=Phase.SHOP||slot<0||slot>=STASH_SLOTS||stash[slot]!=null)return false;Placed it=byId(uid);if(it==null)return false;
-        stash[slot]=new Stored(it.uid,it.kind,it.rot);pack.remove(it);return true;
+        stash[slot]=new Stored(it.uid,it.kind,it.rot,it.copies);pack.remove(it);return true;
     }
     public boolean placeStored(int slot,int x,int y,int rot){
         Stored s=stored(slot);if(phase!=Phase.SHOP||s==null||!canPlace(s.kind,x,y,rot,-1))return false;
-        pack.add(new Placed(s.uid,s.kind,x,y,Math.floorMod(rot,4)));stash[slot]=null;return true;
+        pack.add(new Placed(s.uid,s.kind,x,y,Math.floorMod(rot,4),s.copies));stash[slot]=null;return true;
     }
     public boolean placeStoredAuto(int slot){
         Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;
@@ -203,34 +265,35 @@ public final class Run {
     }
     public boolean rotateStored(int slot){
         Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;
-        stash[slot]=new Stored(s.uid,s.kind,(s.rot+1)%4);return true;
+        stash[slot]=new Stored(s.uid,s.kind,(s.rot+1)%4,s.copies);return true;
     }
     public boolean swapStored(int a,int b){
         if(phase!=Phase.SHOP||a<0||a>=STASH_SLOTS||b<0||b>=STASH_SLOTS||stash[a]==null)return false;Stored s=stash[a];stash[a]=stash[b];stash[b]=s;return true;
     }
     public boolean sellStored(int slot){
-        Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;gold+=Math.max(1,s.def().cost()/2);stash[slot]=null;return true;
+        Stored s=stored(slot);if(phase!=Phase.SHOP||s==null)return false;gold+=Math.max(1,s.def().cost()*s.copies()/2);stash[slot]=null;return true;
     }
     public boolean buy(int i){
         Offer o=purchasable(i);if(o==null)return false;
         if(o.creature){int merge=-1,empty=-1;for(int j=0;j<activeSlots();j++){if(team[j]==null&&empty<0)empty=j;else if(team[j]!=null&&team[j].kind==o.kind&&team[j].copies<5)merge=j;}
             return buyCreatureAt(i,merge>=0?merge:empty);}
-        int[] pos=firstFit(o.kind);return pos!=null?buyItemAt(i,pos[0],pos[1],pos[2]):buyToStash(i,freeStash(),0);
+        int target=upgradeTarget(o.kind);if(target>=0)return upgradeOffer(i,target);int[] pos=firstFit(o.kind);return pos!=null?buyItemAt(i,pos[0],pos[1],pos[2]):buyToStash(i,freeStash(),0);
     }
     public boolean swap(int a,int b){if(phase!=Phase.SHOP||a<0||a>=activeSlots()||b<0||b>=activeSlots())return false;Unit tmp=team[a];team[a]=team[b];team[b]=tmp;return true;}
     public int units(){int n=0;for(Unit u:team)if(u!=null)n++;return n;}
     public boolean sellUnit(int slot){if(phase!=Phase.SHOP||slot<0||slot>=activeSlots()||team[slot]==null||units()<=1)return false;gold+=Math.max(1,team[slot].def().cost()*team[slot].copies/2);team[slot]=null;return true;}
-    public boolean sellItem(int uid){if(phase!=Phase.SHOP)return false;Placed p=byId(uid);if(p==null)return false;gold+=Math.max(1,p.def().cost()/2);pack.remove(p);return true;}
+    public boolean sellItem(int uid){if(phase!=Phase.SHOP)return false;Placed p=byId(uid);if(p==null)return false;gold+=Math.max(1,p.def().cost()*p.copies/2);pack.remove(p);return true;}
     public boolean startBattle(){
-        if(phase!=Phase.SHOP||units()==0)return false;battleSeed=nextSeed();battleRules=6;battle=BattleEngine.fight(this,battleSeed);phase=Phase.BATTLE;return true;
+        if(phase!=Phase.SHOP||units()==0)return false;battleSeed=nextSeed();battleRules=7;battle=BattleEngine.fight(this,battleSeed);phase=Phase.BATTLE;return true;
     }
     public boolean resolveBattle(){
         if(phase!=Phase.BATTLE||battleSeed==0)return false;if(battle==null)battle=BattleEngine.fight(this,battleSeed);
         lastOutcome=battle.outcome();if(lastOutcome>0)wins++;else if(lastOutcome<0){losses++;hearts=Math.max(0,hearts-1);}else draws++;
         if(mode!=GameMode.ENDLESS&&wins>=WIN_TARGET)phase=Phase.WON;else if(hearts==0||mode!=GameMode.ENDLESS&&round>=MAX_ROUNDS||round>=Integer.MAX_VALUE-1)phase=Phase.LOST;else phase=Phase.RESULT;return true;
     }
-    public boolean nextRound(){if(phase!=Phase.RESULT)return false;round++;gold=Math.min(20,gold+8+difficulty.income+(lastOutcome>0?1:0)+((round-2)%3==0&&playerClass==PlayerClass.ADVENTURER?2:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=6;return true;}
+    public boolean nextRound(){if(phase!=Phase.RESULT)return false;round++;gold=Math.min(20,gold+8+difficulty.income+(lastOutcome>0?1:0)+((round-2)%3==0&&playerClass==PlayerClass.ADVENTURER?2:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=7;return true;}
 }
+
 
 
 

@@ -37,8 +37,8 @@ public final class TradeTest {
         Run full=start();
         for(int x=0;x<full.cols;x++)for(int y=0;y<full.rows;y++)if(full.itemAt(x,y)==null)full.pack.add(new Run.Placed(full.nextUid++,2,x,y,0));
         check(full.firstFit(0)==null,"full backpack");
-        for(int i=0;i<Run.STASH_SLOTS;i++){full.offers[2]=new Run.Offer(false,0);check(full.buy(2)&&full.stored(i)!=null,"auto stash fallback "+i);}
-        full.offers[2]=new Run.Offer(false,0);before=RunSave.encode(full);check(!full.buy(2),"full stash fails");expectUnchanged(full,before);
+        int[] different={1,4,5,28};for(int i=0;i<Run.STASH_SLOTS;i++){full.offers[2]=new Run.Offer(false,different[i]);check(full.buy(2)&&full.stored(i)!=null,"auto stash fallback "+i);}
+        full.offers[2]=new Run.Offer(false,3);before=RunSave.encode(full);check(!full.buy(2),"full stash fails");expectUnchanged(full,before);
         int refund=full.gold;check(full.sellStored(0)&&full.gold==refund+1,"stored sell refunds");
         check(full.buy(2)&&full.stored(0)!=null,"slot reused");roundTrip(full);
         Run focus=start();for(Run.ShopFocus bias:Run.ShopFocus.values()){
@@ -52,3 +52,4 @@ public final class TradeTest {
         System.out.println("PASS "+checks+" direct purchase, stash, focus, atomicity and migration checks");
     }
 }
+

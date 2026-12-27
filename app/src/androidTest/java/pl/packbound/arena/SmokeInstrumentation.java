@@ -8,8 +8,8 @@ import android.view.*;
 import java.io.*;
 
 public final class SmokeInstrumentation extends Instrumentation {
-    private MainActivity activity;private ArenaView view;
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private MainActivity activity;private ArenaView view;private boolean gameplay;
+    @Override public void onCreate(Bundle args){super.onCreate(args);gameplay=args!=null&&"true".equals(args.getString("gameplay"));start();}
     void startGame(){
         Intent intent=new Intent(getTargetContext(),MainActivity.class);intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
         activity=(MainActivity)startActivitySync(intent);waitForIdleSync();
@@ -29,8 +29,32 @@ public final class SmokeInstrumentation extends Instrumentation {
         Bitmap[] b=new Bitmap[1];runOnMainSync(()->{b[0]=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);view.draw(new Canvas(b[0]));});
         try(FileOutputStream file=new FileOutputStream(new File(getTargetContext().getFilesDir(),name+".png"))){if(!b[0].compress(Bitmap.CompressFormat.PNG,95,file))throw new AssertionError("PNG");}finally{b[0].recycle();}
     }
+    void pause(long millis){SystemClock.sleep(millis);}
+    // Curated deterministic demo scenario, using real game controls and real battle engine.
+    void recordPlay()throws Exception{
+        startGame();pause(1400);tap(275,438);pause(1000);tap(550,578);pause(1000);
+        tap(340,129);pause(700);tap(180,541);pause(1000);
+        runOnMainSync(()->{
+            Run demo=view.g;demo.round=4;demo.gold=20;demo.wins=2;
+            demo.offers[0]=new Run.Offer(true,8);demo.offers[1]=new Run.Offer(true,1);
+            demo.offers[2]=new Run.Offer(false,0);demo.offers[3]=new Run.Offer(false,4);
+            view.changed();activity.notice("Scenariusz demonstracyjny • runda 4");
+        });waitForIdleSync();pause(1700);
+        drag(77,325,282,181);pause(900);tap(460,386);pause(850);
+        tap(200,512);pause(1500);Run g=activity.load();if(g.pack.get(0).rank()!=2)throw new AssertionError("Demo upgrade");
+        drag(326,450,723,251);pause(1300);tap(866,112);pause(2000);tap(220,183);pause(1000);
+        tap(820,587);pause(1500);g=activity.load();if(g.pack.stream().noneMatch(it->it.kind==18&&it.rank()==2))throw new AssertionError("Demo craft");
+        tap(965,514);pause(1800);tap(860,140);pause(1000);
+        tapNow(410,596);pause(6500);
+        if(view.g.phase==Run.Phase.BATTLE){tapNow(720,574);pause(3000);}
+        if(view.g.phase==Run.Phase.BATTLE){tapNow(940,574);pause(500);}
+        waitForIdleSync();g=activity.load();if(g.phase==Run.Phase.BATTLE)throw new AssertionError("Demo battle result");
+        pause(1500);tap(550,376);pause(2500);tap(990,61);pause(1000);
+        if(view.g.phase==Run.Phase.RESULT){tap(550,435);pause(1500);}
+    }
     @Override public void onStart(){
         Bundle report=new Bundle();try{
+            if(gameplay){recordPlay();report.putString("stream","\nPACKBOUND_GAMEPLAY_PASS\n");finish(Activity.RESULT_OK,report);return;}
             startGame();screenshot("01-menu");tap(275,438);if(!view.setupOpen)throw new AssertionError("Mode selector");
             screenshot("22-mode-selector");
             tap(250,280);if(view.selectedMode!=GameMode.DAILY||view.selectedDifficulty!=Difficulty.NORMAL)throw new AssertionError("Daily setup");
@@ -139,10 +163,37 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(creatureOffers!=3)throw new AssertionError("Focused reroll");screenshot("28-focused-shop");
             runOnMainSync(()->activity.finish());waitForIdleSync();startGame();tap(275,375);g=checkpoint(Run.Phase.SHOP,1);
             if(g.shopFocus!=Run.ShopFocus.CREATURES)throw new AssertionError("Persisted shop focus");
+            // Contextual recipe guidance and a dedicated isolated forge lesson.
+            Run forge=new Run(54321);forge.pick(0);forge.gold=20;forge.offers[2]=new Run.Offer(false,4);forge.buyItemAt(2,3,3,0);
+            runOnMainSync(()->{view.g=forge;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(866,112);if(!view.recipesOpen)throw new AssertionError("Craft guide book");screenshot("29-craft-hints");
+            tap(185,165);if(view.recipeDetail==null)throw new AssertionError("Recipe effect info");screenshot("30-recipe-info");
+            tap(860,140);tap(220,183);if(view.recipesOpen||view.selectedUid<0||view.recipeHint==null||forge.suggestRecipe(view.selectedUid).state()!=Run.CraftState.SEPARATED)throw new AssertionError("Separated ingredient hint");
+            screenshot("31-craft-pair");drag(863,391,723,251);g=checkpoint(Run.Phase.SHOP,1);
+            if(g.readyRecipeCount()!=1)throw new AssertionError("Ready count");
+            tap(965,514);if(view.itemDetailKind<0)throw new AssertionError("Item stats info");screenshot("32-item-info");tap(860,140);
+            byte[] craftCampaign=RunSave.encode(activity.load());tap(866,112);tap(510,102);
+            if(view.tutorial==null||!view.tutorial.forgeOnly||view.tutorial.step!=Tutorial.Step.MOVE_RUNE)throw new AssertionError("Forge tutorial");screenshot("33-forge-training");
+            drag(863,391,723,251);if(view.tutorial.step!=Tutorial.Step.CRAFT)throw new AssertionError("Forge lesson pair");
+            tap(653,181);tap(820,587);if(view.tutorial.step!=Tutorial.Step.FINISH)throw new AssertionError("Forge lesson crafted");screenshot("34-forge-finished");
+            tap(550,502);if(view.tutorial!=null||!view.recipesOpen||!java.util.Arrays.equals(craftCampaign,RunSave.encode(activity.load())))throw new AssertionError("Forge lesson isolated");
+            tap(220,183);tap(820,587);g=checkpoint(Run.Phase.SHOP,1);
+            if(g.craftCount!=1||g.pack.size()!=1||g.pack.get(0).kind!=18)throw new AssertionError("Real craft after lesson");
+            // Real upgrade: auto duplicate, deliberate separate purchase, merge by drag, max rank.
+            Run upgraded=new Run(9003);upgraded.pick(0);upgraded.gold=30;
+            upgraded.offers[2]=new Run.Offer(false,0);upgraded.offers[3]=new Run.Offer(false,0);
+            runOnMainSync(()->{view.g=upgraded;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(200,512);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.size()!=1||g.pack.get(0).rank()!=2)throw new AssertionError("Auto upgrade");
+            drag(326,450,793,180);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.size()!=2)throw new AssertionError("Direct copy");
+            drag(793,180,653,180);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.size()!=1||g.pack.get(0).copies!=3)throw new AssertionError("Drag fuse");
+            runOnMainSync(()->{view.g.offers[2]=new Run.Offer(false,0);view.changed();});waitForIdleSync();
+            tap(200,512);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.get(0).rank()!=3||g.pack.get(0).copies!=4)throw new AssertionError("Rank III");
+            screenshot("35-upgraded-item");tap(965,514);if(view.detailCopies!=4)throw new AssertionError("Upgraded stats detail");screenshot("36-upgraded-info");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
 
 
 
