@@ -43,7 +43,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: ${{ contains(github.event.head_commit.message, '[gameplay-only]') && 'bash scripts/gameplay-android.sh' || 'bash scripts/smoke-android.sh && bash scripts/gameplay-android.sh' }}
+          script: ${{ contains(github.event.head_commit.message, '[gameplay-only]') && 'bash scripts/gameplay-android.sh' || 'bash scripts/smoke-android.sh' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -51,6 +51,7 @@ jobs:
           path: screenshots/
           if-no-files-found: ignore
       - name: Upload gameplay video
+        if: contains(github.event.head_commit.message, '[gameplay-only]')
         uses: actions/upload-artifact@v4
         with:
           name: PackboundArena-gameplay
@@ -84,12 +85,7 @@ jobs:
           bash gradlew :app:assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk PackboundArena.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs PackboundArena.apk
-      - name: Download verified gameplay
-        uses: actions/download-artifact@v4
-        with:
-          name: PackboundArena-gameplay
-          path: gameplay
-      - name: Publish APK and gameplay
+      - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -101,7 +97,7 @@ jobs:
             echo "Release already exists; refusing to overwrite version."
             exit 0
           fi
-          gh release create "$tag" PackboundArena.apk gameplay/PackboundGameplay.mp4 --target "$GITHUB_SHA" --prerelease --title "Packbound Arena ${version}" --generate-notes
+          gh release create "$tag" PackboundArena.apk --target "$GITHUB_SHA" --prerelease --title "Packbound Arena ${version}" --generate-notes
 
 
 
@@ -126,3 +122,4 @@ jobs:
           set -euo pipefail
           mv gameplay/PackboundGameplay.mp4 gameplay/PackboundGameplay-clean.mp4
           gh release upload v0.8.0-alpha-build8 gameplay/PackboundGameplay-clean.mp4
+

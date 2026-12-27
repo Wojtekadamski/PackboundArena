@@ -37,7 +37,7 @@ public final class BattleEngine {
     }
     private static int[][] current(Fighter[][] f,boolean shield){int[][] a=new int[2][Run.LEGACY_SLOTS];for(int i=0;i<2;i++)for(int j=0;j<Run.LEGACY_SLOTS;j++)if(f[i][j]!=null)a[i][j]=shield?f[i][j].shield:f[i][j].hp;return a;}
     private static void frame(ArrayList<Frame> f,int tick,int side,int actor,int ts,int target,String msg,int dmg,Fighter[][] units){f.add(new Frame(tick,side,actor,ts,target,msg,dmg,current(units,false),current(units,true)));}
-    public static Run opponent(int round,long seed){return opponent(round,seed,7);}
+    public static Run opponent(int round,long seed){return opponent(round,seed,8);}
     static Run opponent(int round,long seed,int rules){
         if(rules>=4)return TacticalAI.opponent(round,seed,rules);
         Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;if(rules>=2)r.rows=round>=9?7:round>=5?6:5;
@@ -51,7 +51,7 @@ public final class BattleEngine {
         }return r;
     }
     public static Result fight(Run player,long seed){
-        return fight(player,player.battleRules>=6?TacticalAI.opponent(player.round,seed,player.battleRules,player.difficulty,player.mode):opponent(player.round,seed,player.battleRules),seed,player.battleRules);
+        return fight(player,player.battleRules>=6?TacticalAI.opponent(player.round,seed,player.battleRules,player.difficulty,player.mode,player.battleRules>=8?player.rival():null):opponent(player.round,seed,player.battleRules),seed,player.battleRules);
     }
     public static Result fight(Run player,Run opponent,long seed){return fight(player,opponent,seed,player.battleRules);}
     static Result fight(Run player,Run opponent,long seed,int rules){
@@ -101,6 +101,7 @@ public final class BattleEngine {
         return new Result(outcome,kinds,ranks,max,Collections.unmodifiableList(frames));
     }
 }
+
 
 
 

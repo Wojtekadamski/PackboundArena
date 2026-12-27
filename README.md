@@ -1,9 +1,13 @@
 # Packbound Arena
 Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera stworzenie, buduje drużynę do czterech stworzeń, kupuje i obraca przedmioty na siatce plecaka, wykorzystuje synergie, a następnie ogląda automatyczne starcia z AI. Inspiracją są mechaniki autobattlerów i gier przestrzennego ekwipunku, nie ich grafiki ani gotowy kod.
 
-## Grywalna alpha 0.8.0
-- 30 ilustrowanych stworzeń i 18 odmiennych zdolności. Trzy pozycje drużyny na start, od rundy 6 czwarta po zakupie rozbudowy za 8 G, rekrutacja, sprzedaż, zamiana miejsc i ewolucje (3 kopie = ranga 2, 5 kopii = ranga 3 z dodatkowym pancerzem i szybkością).
-- Interaktywny samouczek w menu: osiem kroków z prawdziwymi akcjami, niezależny od zapisu kampanii. Bestiariusz 6 frakcji po 5 stworzeń. Dwa różne stworzenia tej samej frakcji aktywują premię, trzy ją podwajają (HP, atak, osłona, szybkość, regeneracja lub pancerz).
+## Grywalna alpha 0.9.0
+- 42 ilustrowane stworzenia i 24 odmienne zdolności. Trzy pozycje drużyny na start, od rundy 6 czwarta po zakupie rozbudowy za 8 G, rekrutacja, sprzedaż, zamiana miejsc i ewolucje (3 kopie = ranga 2, 5 kopii = ranga 3 z dodatkowym pancerzem i szybkością).
+- Interaktywny samouczek w menu: osiem kroków z prawdziwymi akcjami, niezależny od zapisu kampanii. Bestiariusz 6 frakcji po 7 stworzeń. Dwa różne stworzenia tej samej frakcji aktywują premię, trzy ją podwajają (HP, atak, osłona, szybkość, regeneracja lub pancerz).
+- 12 nowych stworzeń (po 2 na frakcję), zdolności oczyszczania, podpalenia, przyciągania ataków, leczenia z obrażeń, ogłuszenia i przebijania pancerza. Bestiariusz ma dwie strony na frakcję.
+- Co 4 rundy specjalny rywal z określoną frakcją, formacją i typem ekwipunku. Przed walką można otworzyć podgląd jego strategii, a wygrana daje +2 G w kolejnej rundzie.
+- Pięć rotujących modyfikatorów dziennych UTC: kompaktowy plecak, drogi targ, święto kuźni, sztandar frakcji i złoty targ. Modyfikator jest widoczny przed startem i zapisany razem z rozgrywką.
+- Cztery nowe receptury, w tym zębatka + żelazny grot, zębatka + kamienny amulet oraz ziołowe pożywienie.
 - Rangi przedmiotów: I (1 kopia), II (2 kopie; trzecia dalej zwiększa statystyki), III (4 kopie). Zakup automatyczny ulepsza istniejący przedmiot, przeciąganie do wolnego pola pozwala zachować osobne kopie, a upuszczenie na duplikat lub przycisk Ulepsz scala kopie. Statystyki podstawowe rosną, specjalne efekty zachowują swoje działanie; crafting dziedziczy wyższy poziom składników. Magazyn przechowuje rangę. Przeciwnicy AI również ulepszają ekwipunek.
 - Osobny interaktywny samouczek kuźni dostępny w oknie Receptury; nie modyfikuje prawdziwego zapisu. Gotowe receptury wyświetlane na górze, pozostałe wskazują brak składnika, magazyn, konieczność przysunięcia, brak miejsca lub złota. Dotknij karty, by podświetlić składniki, a obrazka wyniku, by poznać jego działanie. Szczegóły Info pokazują statystyki, efekty i właściciela przedmiotu.
 - Zakup przez przeciąganie ze sklepu: stworzenie na dokładny slot drużyny, przedmiot na konkretne pole plecaka z podglądem kolizji. Można także wybrać kartę, obrócić przed zakupem i stuknąć miejsce docelowe.
@@ -13,15 +17,15 @@ Oryginalny, graficzny autobattler tactical roguelike na Androida. Gracz wybiera 
 - Lokalny profil z 10 osiągnięciami, statystykami i oddzielnymi rekordami TOP 3 dla trybów i trudności. Ukończone wyprawy naliczają postęp tylko raz; trening nie nalicza. Po 10 wygranych walkach odblokowuje się 3 alternatywnych starterów do trybu klasycznego i bez końca. Wyzwanie dnia i ranking zachowują stałą pulę.
 - Pięć klas gracza: Wędrowiec, Kowal, Alchemik, Druid i Mag. Klasa wybierana przed towarzyszem; unikalne pola z premią za dopasowaną kategorię przedmiotu, dodatkowe złoto, rabaty lub premie statystyk.
 - Cztery formacje: Równowaga, Bastion, Flanka i Osłona, zmieniane w sklepie. Czwarty slot od rundy 6, rozszerzenie plecaka o dwie kolumny. Do 56 pól.
-- 44 przedmioty o różnych kształtach i trzech poziomach, w tym 16 unikalnych receptur craftingu. Plecak rozbudowywany z 6×5 do 8×7 z obrotem i przeciąganiem, kolizjami oraz sąsiednimi synergiami (runy–broń, zioła–jedzenie, narzędzia–broń, tarcza–narzędzie, jedzenie–tarcza). Właścicielem jest stworzenie ze strefy, w której znajduje się punkt zaczepienia przedmiotu (każde dwa słupki to jeden slot).
-- Kuźnia: 16 receptur, składniki muszą stykać się bokiem, przegląd receptur, podświetlanie partnera i koszt przed połączeniem. Dodatkowe efekty ekwipunku: podpalenie, początkowa osłona, regeneracja i zamrożenie.
+- 48 przedmiotów o różnych kształtach i trzech poziomach, w tym 20 unikalnych receptur craftingu. Plecak rozbudowywany z 6×5 do 8×7 z obrotem i przeciąganiem, kolizjami oraz sąsiednimi synergiami (runy–broń, zioła–jedzenie, narzędzia–broń, tarcza–narzędzie, jedzenie–tarcza). Właścicielem jest stworzenie ze strefy, w której znajduje się punkt zaczepienia przedmiotu (każde dwa słupki to jeden slot).
+- Kuźnia: 20 receptur, składniki muszą stykać się bokiem, przegląd receptur, podświetlanie partnera i koszt przed połączeniem. Dodatkowe efekty ekwipunku: podpalenie, początkowa osłona, regeneracja i zamrożenie.
 - Sklep z kupowaniem, sprzedażą, odświeżaniem i zamrażaniem ofert. Ekonomia rund, pięć żyć, cel dziesięciu wygranych w maksymalnie 16 rundach.
 - Deterministyczny silnik walki, losowani przeciwnicy offline, animowany HUD, regulacja tempa i pomijanie walki; statusy trucizny, osłony, leczenie, odbicia obrażeń i różne cele ataku.
 - Kombinacje: ogień + mróz = szok termiczny; trucizna + krwawienie = infekcja. Każda frakcja skraca jeden efekt; odtrutka, płaszcz termiczny i dzwon oczyszczenia zapewniają dodatkowe kontry. Ogłuszenie ma okres odporności po zadziałaniu. Otwórz EFEKTY I KONTRY z menu.
 - Taktyczne AI losuje styl (zbalansowany, frakcja, kontrola, ofensywa), wybiera jednostki i wyposażenie w ramach dostępnych poziomów i ograniczonego budżetu; wykorzystuje realne synergie sąsiedztwa.
 - Raport po walce: obrażenia HP, otrzymane obrażenia, leczenie, blok osłony, liczba efektów i kombinacji na drużynę i stworzenie; przewijalny stronami dziennik zdarzeń.
 - Zapis lokalny po każdej zaakceptowanej akcji, wznawianie gry i odtwarzanie niezakończonego starcia z tego samego ziarna. Zgodność z zapisami i trwającymi walkami z 0.1, 0.2, 0.3, 0.4, 0.5 i 0.6.
-- Oryginalna grafika areny i 30 stworzeń, ikony rodzajów przedmiotów oraz wektorowa ikona aplikacji. Bez wymogu konta lub internetu do samej gry.
+- Oryginalna grafika areny i 42 stworzenia, ikony rodzajów przedmiotów oraz wektorowa ikona aplikacji. Bez wymogu konta lub internetu do samej gry.
 
 ## Uruchomienie
 Otwórz główny katalog w Android Studio (JDK 17 i Android SDK 35), zsynchronizuj Gradle i uruchom moduł app na urządzeniu w poziomie.
@@ -32,10 +36,11 @@ Otwórz główny katalog w Android Studio (JDK 17 i Android SDK 35), zsynchroniz
 Na GitHub Actions znajdziesz APK debug po testach, a podpisane wydania są w [Releases](https://github.com/Wojtekadamski/PackboundArena/releases). Instaluj wersje podpisane, aby kolejne aktualizacje zachowywały zapis. Aplikacja zawiera mechanizm sprawdzania aktualizacji na GitHubie.
 
 ## Oprawa
-Oryginalne zasoby ImageGen: jasna arena karawany w leśnym miasteczku (1100×650 WebP), atlas dwunastu stworzeń 4×3 oraz osiemnastu nowych 6×3 (192 px na pole). Grafiki tworzone specjalnie dla gry, bez zapożyczonych assetów. 44 indywidualnie ilustrowane przedmioty (atlas WebP 8×6, pole 144 px); interfejs i znaczniki rysowane natywnym Canvas.
+Oryginalne zasoby ImageGen: jasna arena karawany w leśnym miasteczku (1100×650 WebP), trzy atlasy stworzeń: 4×3, 6×3 i 4×3 (192 px na pole). Grafiki tworzone specjalnie dla gry, bez zapożyczonych assetów. 48 indywidualnie ilustrowanych przedmiotów (atlasy WebP 8×6 i 2×2, pole 144 px); interfejs i znaczniki rysowane natywnym Canvas.
 
 ## Następne etapy
 Dalsze rozszerzanie offline, zawartość, balans i wyzwania. Multiplayer odłożony., tryby rozgrywki, ewentualnie asynchroniczne pojedynki z drużynami graczy. Pierwsza wersja działa offline przeciwko AI – nie jest grą multiplayer.
+
 
 
 

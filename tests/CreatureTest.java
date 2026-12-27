@@ -6,8 +6,8 @@ public class CreatureTest {
  static void expect(boolean b,String label){n++;if(!b)throw new AssertionError(label);}
  static void step(Tutorial t,Tutorial.Step s){t.sync();expect(t.step==s,"expected "+s+" got "+t.step);}
  public static void main(String[] args)throws Exception {
-  expect(CREATURES.size()==30,"30 beasts");
-  for(Faction f:Faction.values())expect(java.util.stream.IntStream.range(0,30).filter(i->faction(i)==f).count()==5,"five members "+f);
+  expect(CREATURES.size()==42,"42 beasts");
+  for(Faction f:Faction.values())expect(java.util.stream.IntStream.range(0,42).filter(i->faction(i)==f).count()==7,"seven members "+f);
   expect(creaturePool(1,3).size()==12&&creaturePool(3,3).size()==22&&creaturePool(6,3).size()==30,"pool gates");
   expect(creaturePool(6,2).size()==12&&creaturePool(1,1).size()==6,"legacy pool");
   Run r=new Run(42);r.pick(0);
@@ -16,7 +16,7 @@ public class CreatureTest {
   r.team[2]=new Run.Unit(0);expect(r.factionLevel(0)==1&&r.stats(0).hp()==hp+3,"duplicates not stacked");
   r.team[0].copies=3;expect(r.team[0].rank()==2&&r.stats(0).hp()==hp+9,"rank 2");
   r.team[0].copies=5;expect(r.team[0].rank()==3&&r.stats(0).armor()==3&&r.stats(0).cooldown()==4,"rank 3");
-  for(int id=0;id<30;id++){
+  for(int id=0;id<42;id++){
    Run a=new Run(5);a.pick(0);a.team[0]=new Run.Unit(id);a.team[0].copies=5;a.team[1]=new Run.Unit(8);
    Run b=new Run(7);b.pick(0);b.team[0]=new Run.Unit(22);b.team[0].copies=5;b.team[1]=new Run.Unit(24);b.team[2]=new Run.Unit(8);
    var fight=BattleEngine.fight(a,b,id+1);expect(fight.frames().size()>1&&fight.kinds()[0][0]==id,"fight creature "+id);
@@ -38,3 +38,4 @@ public class CreatureTest {
   System.out.println("PASS "+n+" creature, faction, evolution, tutorial and replay checks");
  }
 }
+

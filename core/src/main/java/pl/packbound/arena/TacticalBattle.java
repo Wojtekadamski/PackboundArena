@@ -33,7 +33,7 @@ final class TacticalBattle {
                 case 40:ice=true;resistance.add(Status.BURN);resistance.add(Status.FREEZE);break;
                 case 41:cleanse=true;break;
                 case 42:resistance.add(Status.BURN);resistance.add(Status.FREEZE);break;
-                case 43:cleanse=true;ice=true;break;
+                case 43:cleanse=true;ice=true;break;case 44:bleed=true;break;case 47:cleanse=true;break;
             }
         }
         boolean alive(){return hp>0;}
@@ -49,6 +49,10 @@ final class TacticalBattle {
     }
     static Result fight(Run a,Run b,long seed,int rules){return new TacticalBattle(a,b,rules).simulate(seed);}
     private Fighter first(int side){for(Fighter x:f[side])if(x!=null&&x.alive())return x;return null;}
+    private Fighter taunting(int side){for(Fighter x:f[side])if(x!=null&&x.alive()&&x.ability==Ability.TAUNT)return x;return null;}
+    private Fighter afflicted(int side){Fighter out=null;int best=0;for(Fighter x:f[side])if(x!=null&&x.alive()){
+        int active=0;for(Status s:Status.values())if(x.has(s,tick))active++;
+        if(active>best){best=active;out=x;}}return out;}
     private Fighter lowest(int side){Fighter out=null;for(Fighter x:f[side])if(x!=null&&x.alive()&&(out==null||x.hp<out.hp))out=x;return out;}
     private Fighter wounded(int side){Fighter out=null;for(Fighter x:f[side])if(x!=null&&x.alive()&&(out==null||x.max-x.hp>out.max-out.hp))out=x;return out;}
     private int[][] snap(int mode){
@@ -125,6 +129,7 @@ final class TacticalBattle {
         if(!v.alive()||tick<v.next||first(other)==null||v.has(Status.STUN,tick))return;
         v.next=tick+v.cd+(v.has(Status.FREEZE,tick)?1:0);v.actions++;
         if(v.cleanse&&v.actions%3==0)cleanse(v,v);
+        if(v.ability==Ability.CLEANSE&&v.actions%3==0){Fighter afflicted=afflicted(v.side);if(afflicted!=null)cleanse(v,afflicted);}
         if(v.regen>0&&v.actions%3==0)heal(v,v,v.regen,"Regeneracja ekwipunku");
         Fighter ally=wounded(v.side);String name=v.name();
         if(v.ability==Ability.HEAL&&v.actions%2==0&&ally!=null&&ally.hp<ally.max){heal(v,ally,5*v.rank,name+" leczy");return;}
@@ -134,20 +139,21 @@ final class TacticalBattle {
             emit(v,v,name+" przyspiesza szyk",0,0,Event.DEFEND);}
         if(v.ability==Ability.RENEW&&v.actions%3==0)for(Fighter a:f[v.side])if(a!=null&&a.alive())heal(v,a,2*v.rank,name+" odnawia");
         if(v.ability==Ability.BARRIER&&v.actions%3==0)for(Fighter a:f[v.side])if(a!=null&&a.alive())guard(v,a,2*v.rank);
-        Fighter enemy=v.ability==Ability.SNIPE?lowest(other):first(other);int amount=v.attack;
+        Fighter enemy=taunting(other);if(enemy==null)enemy=v.ability==Ability.SNIPE?lowest(other):first(other);int amount=v.attack;
         boolean burst=v.ability==Ability.BURST&&v.actions%3==0;
         if(burst)amount*=2;
         if(v.ability==Ability.RAGE&&v.hp*2<=v.max)amount+=3*v.rank;
         if(v.ability==Ability.EXECUTE&&enemy.hp*3<=enemy.max)amount+=3*v.rank;
-        int damage=hurt(v,enemy,amount,0,name+" atakuje",Event.HIT);
+        boolean pierce=v.ability==Ability.PIERCE&&v.actions%2==0;int damage=hurt(v,enemy,amount,pierce?1:0,name+(pierce?" przebija pancerz":" atakuje"),Event.HIT);
         if(v.ability==Ability.DRAIN&&damage>0)heal(v,v,Math.max(1,damage/3),name+" wysysa życie");
+        if(v.ability==Ability.SIPHON&&damage>0){Fighter target=wounded(v.side);if(target!=null)heal(v,target,Math.max(1,damage/4),name+" odzyskuje życie drużyny");}
         if(enemy.alive()){
             if(v.ability==Ability.POISON||v.venom&&v.actions%3==0)apply(v,enemy,Status.POISON,3*v.rank);
-            if(v.burn>0||burst)apply(v,enemy,Status.BURN,Math.max(v.burn+1,burst?3:0));
+            if(v.burn>0||burst||v.ability==Ability.SCORCH&&v.actions%2==0)apply(v,enemy,Status.BURN,Math.max(v.burn+1,burst?3:v.ability==Ability.SCORCH?3+v.rank:0));
             if(v.bleed&&v.actions%2==0)apply(v,enemy,Status.BLEED,4);
             if(v.ability==Ability.MARK&&v.actions%2==0)apply(v,enemy,Status.MARK,4+v.rank);
             if((v.ability==Ability.FROST&&v.actions%2==0)||((v.frost>0||v.ice)&&v.actions%3==0))apply(v,enemy,Status.FREEZE,Math.max(2,v.rank+v.frost));
-            if(v.stun&&v.actions%3==0)apply(v,enemy,Status.STUN,2);
+            if((v.stun||v.ability==Ability.STAGGER)&&v.actions%3==0)apply(v,enemy,Status.STUN,2);
         }
         if(v.ability==Ability.CLEAVE&&v.actions%3==0)for(Fighter extra:f[other])if(extra!=null&&extra!=enemy&&extra.alive()){hurt(v,extra,Math.max(1,amount/2),0,name+" rozprysk",Event.HIT);break;}
         if(enemy.alive()&&v.alive()&&!enemy.has(Status.STUN,tick)){
@@ -158,6 +164,7 @@ final class TacticalBattle {
     private Result simulate(long seed){
         // Apply opening shields, then record initial snapshot.
         for(Fighter[] side:f)for(Fighter v:side)if(v!=null&&v.ability==Ability.GUARD)for(Fighter ally:side)if(ally!=null)ally.shield=Math.min(MAX_SHIELD,ally.shield+3*v.rank);
+        for(Fighter[] side:f)for(Fighter v:side)if(v!=null&&v.ability==Ability.TAUNT)v.shield=Math.min(MAX_SHIELD,v.shield+3*v.rank);
         emit(null,null,"Rozpoczyna się starcie",0,0,Event.NORMAL);
         for(tick=1;tick<=LIMIT;tick++){
             if(first(0)==null||first(1)==null)break;periodic();
@@ -170,3 +177,4 @@ final class TacticalBattle {
         return new Result(outcome,snap(3),snap(4),snap(5),List.copyOf(frames));
     }
 }
+

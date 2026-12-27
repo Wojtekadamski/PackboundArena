@@ -207,10 +207,20 @@ public final class SmokeInstrumentation extends Instrumentation {
             runOnMainSync(()->{view.g.offers[2]=new Run.Offer(false,0);view.changed();});waitForIdleSync();
             tap(200,512);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.get(0).rank()!=3||g.pack.get(0).copies!=4)throw new AssertionError("Rank III");
             screenshot("35-upgraded-item");tap(965,514);if(view.detailCopies!=4)throw new AssertionError("Upgraded stats detail");screenshot("36-upgraded-info");
+            // Special rival, actual daily economy and new creature page.
+            Run daily=new Run(9004);daily.configure(GameMode.DAILY,Difficulty.NORMAL,21001,9004,false);daily.pick(0);
+            daily.round=4;daily.gold=20;daily.offers[0]=new Run.Offer(true,30);
+            runOnMainSync(()->{view.g=daily;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(430,97);if(!view.rivalOpen)throw new AssertionError("Rival preview");screenshot("37-special-rival");tap(550,508);if(view.rivalOpen)throw new AssertionError("Rival close");
+            int beforeDaily=daily.gold;tap(200,386);g=checkpoint(Run.Phase.SHOP,4);
+            if(g.team[1]==null||g.team[1].kind!=30||g.gold!=beforeDaily-5||g.modifier!=ChallengeModifier.INFLATION)throw new AssertionError("New creature and daily price");
+            beforeDaily=g.gold;tap(140,596);g=checkpoint(Run.Phase.SHOP,4);if(g.gold!=beforeDaily-2)throw new AssertionError("Daily reroll");screenshot("38-daily-modifier");
+            tap(1020,39);tap(820,545);if(!view.codexOpen)throw new AssertionError("New codex");tap(915,120);if(view.codexSheet!=1)throw new AssertionError("New creature page");screenshot("39-new-creatures");tap(990,62);
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
 
 
 
