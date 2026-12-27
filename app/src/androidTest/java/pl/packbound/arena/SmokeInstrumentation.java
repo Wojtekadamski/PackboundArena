@@ -31,7 +31,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
     @Override public void onStart(){
         Bundle report=new Bundle();try{
-            startGame();screenshot("01-menu");tap(275,438);checkpoint(Run.Phase.PICK,1);screenshot("02-starters");
+            startGame();screenshot("01-menu");tap(275,438);checkpoint(Run.Phase.PICK,1);tap(340,129);if(checkpoint(Run.Phase.PICK,1).playerClass!=Catalog.PlayerClass.SMITH)throw new AssertionError("Class pick");screenshot("02-starters");
             tap(180,541);Run g=checkpoint(Run.Phase.SHOP,1);if(g.units()!=1||g.pack.size()!=1)throw new AssertionError("Starter");
             screenshot("03-shop");
             drag(653,180,793,180);g=checkpoint(Run.Phase.SHOP,1);if(g.pack.get(0).x!=2)throw new AssertionError("Drag didn't move item");
@@ -83,6 +83,22 @@ public final class SmokeInstrumentation extends Instrumentation {
             tap(820,545);if(!view.codexOpen)throw new AssertionError("Bestiary open");screenshot("13-bestiary");
             tap(965,565);if(view.codexPage!=5)throw new AssertionError("Bestiary faction");screenshot("14-forge");
             tap(990,62);if(view.codexOpen)throw new AssertionError("Bestiary close");
+            // Real class/formation/extra-slot controls and the expanded backpack.
+            Run fixture4=new Run(900);fixture4.chooseClass(Catalog.PlayerClass.MAGE);fixture4.pick(0);
+            fixture4.round=6;fixture4.gold=20;fixture4.offers[0]=new Run.Offer(true,1);fixture4.buy(0);
+            fixture4.offers[0]=new Run.Offer(true,3);fixture4.buy(0);fixture4.offers[2]=new Run.Offer(false,4);fixture4.buy(2);
+            fixture4.gold=20;fixture4.offers[0]=new Run.Offer(true,7);
+            runOnMainSync(()->{view.g=fixture4;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(790,40);if(!view.formationOpen)throw new AssertionError("Formation menu");screenshot("18-formation");
+            tap(831,388);if(checkpoint(Run.Phase.SHOP,6).formation!=Catalog.Formation.FLANK)throw new AssertionError("Formation selected");
+            tap(905,40);g=checkpoint(Run.Phase.SHOP,6);if(g.cols!=8||g.activeSlots()!=4)throw new AssertionError("Fourth slot");
+            tap(200,386);g=checkpoint(Run.Phase.SHOP,6);if(g.units()!=4)throw new AssertionError("Fourth recruit");
+            drag(644,277,959,277);g=checkpoint(Run.Phase.SHOP,6);Run.Placed special=g.itemAt(6,2);
+            if(special==null||special.kind!=4||!g.specialBonus(special))throw new AssertionError("Class tile placement");
+            screenshot("19-fourth-slot");
+            tapNow(410,596);g=checkpoint(Run.Phase.BATTLE,6);if(g.battle.kinds()[0][3]<0)throw new AssertionError("Fourth combat");
+            screenshot("20-four-fighters");if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);
+            waitForIdleSync();checkpoint(Run.Phase.RESULT,6);tap(550,376);if(!view.reportOpen)throw new AssertionError("Four fighter report");screenshot("21-four-report");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }

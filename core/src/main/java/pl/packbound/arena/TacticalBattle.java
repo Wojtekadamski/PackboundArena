@@ -16,9 +16,9 @@ final class TacticalBattle {
         final Ability ability;final Faction faction;
         final EnumMap<Status,Effect> effects=new EnumMap<>(Status.class);
         final EnumSet<Status> resistance=EnumSet.noneOf(Status.class);
-        boolean bleed,stun,ice,cleanse;
+        boolean bleed,stun,ice,cleanse,venom;
         int hp,shield,next,actions,lastCounter=-3,stunImmuneUntil;
-        Fighter(Run r,int side,int slot){Run.Unit u=r.team[slot];Run.Stats st=r.stats(slot,4);
+        Fighter(Run r,int side,int slot,int rules){Run.Unit u=r.team[slot];Run.Stats st=r.stats(slot,rules);
             this.side=side;this.slot=slot;kind=u.kind;rank=u.rank();max=hp=st.hp();attack=st.attack();armor=st.armor();cd=st.cooldown();
             regen=st.regeneration();burn=st.burn();frost=st.frost();ability=u.def().ability();faction=u.faction();
             shield=st.guard();next=ability==Ability.HASTE?1:cd;
@@ -28,25 +28,32 @@ final class TacticalBattle {
                 case 35:resistance.add(Status.POISON);resistance.add(Status.BLEED);break;
                 case 36:resistance.add(Status.BURN);resistance.add(Status.FREEZE);break;
                 case 37:cleanse=true;break;
+                case 38:bleed=true;venom=true;break;
+                case 39:stun=true;break;
+                case 40:ice=true;resistance.add(Status.BURN);resistance.add(Status.FREEZE);break;
+                case 41:cleanse=true;break;
+                case 42:resistance.add(Status.BURN);resistance.add(Status.FREEZE);break;
+                case 43:cleanse=true;ice=true;break;
             }
         }
         boolean alive(){return hp>0;}
         boolean has(Status s,int tick){Effect e=effects.get(s);return e!=null&&tick<e.until;}
         String name(){return CREATURES.get(kind).name();}
     }
-    private final Fighter[][] f=new Fighter[2][Run.SLOTS];
+    private final Fighter[][] f;private final int slots;
     private final ArrayList<Frame> frames=new ArrayList<>();
     private int tick;
-    private TacticalBattle(Run a,Run b){
-        Run[] runs={a,b};for(int side=0;side<2;side++)for(int slot=0;slot<Run.SLOTS;slot++)if(runs[side].team[slot]!=null)f[side][slot]=new Fighter(runs[side],side,slot);
+    private TacticalBattle(Run a,Run b,int rules){
+        slots=rules>=5?Run.SLOTS:Run.LEGACY_SLOTS;f=new Fighter[2][slots];
+        Run[] runs={a,b};for(int side=0;side<2;side++)for(int slot=0;slot<slots;slot++)if(runs[side].team[slot]!=null)f[side][slot]=new Fighter(runs[side],side,slot,rules);
     }
-    static Result fight(Run a,Run b,long seed){return new TacticalBattle(a,b).simulate(seed);}
+    static Result fight(Run a,Run b,long seed,int rules){return new TacticalBattle(a,b,rules).simulate(seed);}
     private Fighter first(int side){for(Fighter x:f[side])if(x!=null&&x.alive())return x;return null;}
     private Fighter lowest(int side){Fighter out=null;for(Fighter x:f[side])if(x!=null&&x.alive()&&(out==null||x.hp<out.hp))out=x;return out;}
     private Fighter wounded(int side){Fighter out=null;for(Fighter x:f[side])if(x!=null&&x.alive()&&(out==null||x.max-x.hp>out.max-out.hp))out=x;return out;}
     private int[][] snap(int mode){
-        int[][] result=new int[2][Run.SLOTS];
-        for(int s=0;s<2;s++)for(int i=0;i<Run.SLOTS;i++){Fighter v=f[s][i];if(v==null){if(mode==3)result[s][i]=-1;continue;}
+        int[][] result=new int[2][slots];
+        for(int s=0;s<2;s++)for(int i=0;i<slots;i++){Fighter v=f[s][i];if(v==null){if(mode==3)result[s][i]=-1;continue;}
             if(mode==0)result[s][i]=v.hp;else if(mode==1)result[s][i]=v.shield;else if(mode==3)result[s][i]=v.kind;else if(mode==4)result[s][i]=v.rank;else if(mode==5)result[s][i]=v.max;
             else if(v.alive())for(Status status:Status.values())if(v.has(status,tick))result[s][i]|=status.bit();
         }return result;
@@ -135,7 +142,7 @@ final class TacticalBattle {
         int damage=hurt(v,enemy,amount,0,name+" atakuje",Event.HIT);
         if(v.ability==Ability.DRAIN&&damage>0)heal(v,v,Math.max(1,damage/3),name+" wysysa życie");
         if(enemy.alive()){
-            if(v.ability==Ability.POISON)apply(v,enemy,Status.POISON,3*v.rank);
+            if(v.ability==Ability.POISON||v.venom&&v.actions%3==0)apply(v,enemy,Status.POISON,3*v.rank);
             if(v.burn>0||burst)apply(v,enemy,Status.BURN,Math.max(v.burn+1,burst?3:0));
             if(v.bleed&&v.actions%2==0)apply(v,enemy,Status.BLEED,4);
             if(v.ability==Ability.MARK&&v.actions%2==0)apply(v,enemy,Status.MARK,4+v.rank);

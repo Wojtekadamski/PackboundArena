@@ -12,9 +12,14 @@ final class TacticalAI {
         if(kind==Kind.BLADE||kind==Kind.ARCANE)return 2*d.attack()+Math.max(0,5-d.cooldown());
         return d.cooldown()+d.attack();
     }
-    static Run opponent(int round,long seed){
-        Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=4;r.rows=round>=9?7:round>=5?6:5;
+    static Run opponent(int round,long seed,int rules){
+        Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;r.rows=round>=9?7:round>=5?6:5;
         int count=round<3?1+round/2:Math.min(3,2+(round>=5?1:0));
+        if(rules>=5&&round>=4){
+            r.playerClass=PlayerClass.values()[r.random(PlayerClass.values().length)];
+            r.formation=Formation.values()[r.random(Formation.values().length)];
+            if(round>=8){r.cols=Run.MAX_COLS;count=4;}
+        }
         List<Integer> pool=creaturePool(round,4);
         Strategy style=round<4?Strategy.BALANCED:Strategy.values()[r.random(Strategy.values().length)];
         Faction chosen=Faction.values()[r.random(Faction.values().length)];
@@ -31,8 +36,8 @@ final class TacticalAI {
             r.team[i]=new Run.Unit(best);picked.add(best);
             r.team[i].copies=Math.min(5,1+Math.max(0,(round-3)/3)*2);
         }
-        int tier=Math.min(3,1+(round-1)/5),limit=Math.min(10,round+1),budget=Math.min(29,5+round*2);
-        ArrayList<Integer> available=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(!craftOnly(k)&&ITEMS.get(k).tier()<=tier)available.add(k);
+        int tier=Math.min(3,1+(round-1)/5),limit=Math.min(10,round+1),budget=Math.min(rules>=5&&count==4?34:29,5+round*2);
+        ArrayList<Integer> available=new ArrayList<>();for(int k=0;k<(rules<5?V4_ITEM_COUNT:ITEMS.size());k++)if(!craftOnly(k)&&ITEMS.get(k).tier()<=tier)available.add(k);
         for(int j=0;j<limit&&budget>=2;j++){
             int best=-1,bx=0,by=0,br=0,bestScore=Integer.MIN_VALUE;
             // Evaluate a few offers, choosing positions that favor real owners and adjacent synergies.
@@ -46,6 +51,7 @@ final class TacticalAI {
                         int score=2*prefer(r.team[owner].def(),item.kind())/5+2*r.synergy(probe)-4*owned-item.cost()+r.random(3);
                         // Avoid wasting cells in empty companion zones if a shorter placement exists.
                         for(int[] cell:probe.cells())if((x+cell[0])/2>=count)score-=2;
+                        if(rules>=5&&r.specialBonus(probe))score+=4;
                         if(score>bestScore){bestScore=score;best=kind;bx=x;by=y;br=rot;}
                     }
                 }

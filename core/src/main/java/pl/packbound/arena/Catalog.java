@@ -21,11 +21,29 @@ public final class Catalog {
         else for(int i=0;i<CREATURES.size();i++)if(unlockRound(i)<=round)ids.add(i);
         return ids;
     }
+    public enum PlayerClass {
+        ADVENTURER("Wędrowiec","Uniwersalny styl. 2 dodatkowe złota w rundach 2, 5, 8, 11 i 14.",0xffc7ba9b),
+        SMITH("Kowal","Tańsze rzemiosło; broń i narzędzia na polu kuźni: +2 ATK.",0xffdba653),
+        ALCHEMIST("Alchemik","Zioło na polu eliksiru: +2 regeneracji; zioła +1 HP.",0xffae9df1),
+        DRUID("Druid","Jedzenie na polu natury: +3 HP i regeneracja; każde jedzenie +1 HP.",0xff81c4a0),
+        MAGE("Mag","Runa na polu mocy: +3 ATK; runy +1 ATK.",0xff8fcbe7);
+        public final String title,description;public final int color;
+        PlayerClass(String title,String description,int color){this.title=title;this.description=description;this.color=color;}
+        public boolean matches(Item item){return switch(this){case SMITH->item.kind()==Kind.BLADE||item.kind()==Kind.TOOL;case ALCHEMIST->item.kind()==Kind.HERB;case DRUID->item.kind()==Kind.FOOD;case MAGE->item.kind()==Kind.ARCANE;default->false;};}
+    }
+    public enum Formation {
+        BALANCED("Równowaga","Bez premii i kar."),
+        VANGUARD("Bastion","Przód +2 HP, +1 pancerza, −1 ATK."),
+        FLANK("Flanka","Tył +2 ATK, −2 HP."),
+        WARD("Osłona","Wszyscy +3 osłony, +1 czasu ataku.");
+        public final String title,description;
+        Formation(String title,String description){this.title=title;this.description=description;}
+    }
     public enum Kind { BLADE, SHIELD, FOOD, HERB, ARCANE, TOOL }
     public record Creature(String name,String role,int hp,int attack,int armor,int cooldown,int cost,Ability ability,int color,String description){}
     public record Item(String name,Kind kind,int[][] shape,int hp,int attack,int armor,int speed,int cost,int tier,String description){}
     public record Recipe(int first,int second,int result,int fee,String name){}
-    public static final int LEGACY_ITEM_COUNT=18, V3_ITEM_COUNT=32;
+    public static final int LEGACY_ITEM_COUNT=18, V3_ITEM_COUNT=32, V4_ITEM_COUNT=38;
     public static final List<Recipe> RECIPES=Collections.unmodifiableList(Arrays.asList(
         new Recipe(0,4,18,1,"Żarowe ostrze"),
         new Recipe(1,3,19,1,"Tarcza korzeni"),
@@ -36,10 +54,16 @@ public final class Catalog {
         new Recipe(6,10,24,3,"Topór burzy"),
         new Recipe(10,11,25,2,"Chronometr runiczny"),
         new Recipe(18,12,26,3,"Ostrze feniksa"),
-        new Recipe(19,17,27,3,"Żywy bastion")
+        new Recipe(19,17,27,3,"Żywy bastion"),
+        new Recipe(32,4,38,2,"Kieł żmii"),
+        new Recipe(33,11,39,3,"Młot burzowy"),
+        new Recipe(34,36,40,2,"Mroźna osłona"),
+        new Recipe(35,20,41,3,"Ambrozja lecznicza"),
+        new Recipe(36,19,42,3,"Tarcza salamandry"),
+        new Recipe(37,10,43,3,"Dzwon lodu")
     ));
     public static Recipe recipe(int a,int b){for(Recipe r:RECIPES)if(r.first()==a&&r.second()==b||r.first()==b&&r.second()==a)return r;return null;}
-    public static boolean craftOnly(int id){return id>=18&&id<=27;}
+    public static boolean craftOnly(int id){return id>=18&&id<=27||id>=38&&id<=43;}
     public static final List<Creature> CREATURES=Collections.unmodifiableList(Arrays.asList(
       new Creature("Mossback","Tank",17,4,2,5,3,Ability.GUARD,0xff85bf70,"Osłona całej drużyny na początku."),
       new Creature("Cinder Fox","Atak",12,7,0,4,3,Ability.BURST,0xffe98a4a,"Co trzecie trafienie: podwójny cios i podpalenie."),
@@ -111,7 +135,13 @@ public final class Catalog {
       new Item("Znak szronu",Kind.ARCANE,s(0,0),0,1,0,0,3,2,"Co 3 ataki: zamrożenie; połączenie z ogniem daje szok termiczny."),
       new Item("Odtrutka",Kind.HERB,s(0,0),3,0,0,0,3,1,"Krótsze zatrucie i krwawienie; synergia z pożywieniem."),
       new Item("Płaszcz termiczny",Kind.SHIELD,s(0,0,1,0),3,0,1,0,4,2,"Skraca podpalenie i zamrożenie."),
-      new Item("Dzwon oczyszczenia",Kind.TOOL,s(0,0,0,1),1,0,0,1,5,3,"Co 3 akcje usuwa jeden aktywny negatywny efekt.")
+      new Item("Dzwon oczyszczenia",Kind.TOOL,s(0,0,0,1),1,0,0,1,5,3,"Co 3 akcje usuwa jeden aktywny negatywny efekt."),
+      new Item("Kieł żmii",Kind.BLADE,s(0,0,0,1,1,1),0,5,0,0,7,2,"Krwawienie co 2 ataki i trucizna co 3."),
+      new Item("Młot burzowy",Kind.BLADE,s(0,0,1,0,0,1,0,2),1,7,0,1,11,3,"Ogłuszenie co 3 ataki, +7 ATK, −1 czasu."),
+      new Item("Mroźna osłona",Kind.SHIELD,s(0,0,1,0,0,1),5,0,2,0,9,3,"Odporność na ogień i mróz; mrozi co 3 ataki."),
+      new Item("Ambrozja lecznicza",Kind.HERB,s(0,0,1,0,1,1),10,0,1,0,9,3,"Regeneracja 4; usuwa jeden efekt co 3 akcje."),
+      new Item("Tarcza salamandry",Kind.SHIELD,s(0,0,1,0,0,1,1,1),8,0,3,0,10,3,"Odporność termiczna, osłona 5; podpala."),
+      new Item("Dzwon lodu",Kind.TOOL,s(0,0,1,0,0,1),1,3,0,1,12,3,"Oczyszcza, zamraża co 3 akcje.")
     ));
 }
 

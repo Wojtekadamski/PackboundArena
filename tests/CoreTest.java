@@ -24,7 +24,7 @@ public final class CoreTest {
         return r.phase==Run.Phase.WON;
     }
     public static void main(String[] args)throws Exception{
-        check(Catalog.CREATURES.size()==30&&Catalog.ITEMS.size()==38,"catalog");
+        check(Catalog.CREATURES.size()==30&&Catalog.ITEMS.size()==44,"catalog");
         Run r=start(42,0);check(r.units()==1&&r.phase==Run.Phase.SHOP&&r.pack.size()==1,"starter");
         Run.Placed blade=r.pack.get(0);check(r.itemAt(0,0)==blade&&r.itemAt(0,1)==blade,"shape");
         check(!r.canPlace(1,0,0,0,-1),"overlap");check(!r.canPlace(0,5,4,0,-1),"bounds");

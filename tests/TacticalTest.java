@@ -8,7 +8,7 @@ public final class TacticalTest {
     static int checks;
     static void check(boolean b,String label){checks++;if(!b)throw new AssertionError(label);}
     static Run team(int kind,int... items){
-        Run r=new Run(198);r.pick(0);r.team[0]=new Run.Unit(kind);r.pack.clear();r.rows=7;
+        Run r=new Run(198);r.pick(0);r.battleRules=4;r.team[0]=new Run.Unit(kind);r.pack.clear();r.rows=7;
         for(int item:items){int[] p=r.firstFit(item);if(p==null)throw new AssertionError("fixture no fit");r.pack.add(new Run.Placed(r.nextUid++,item,p[0],p[1],p[2]));}
         return r;
     }
@@ -56,7 +56,7 @@ public final class TacticalTest {
         check(old.battleRules==3&&old.battle.outcome()==-1&&old.battle.frames().size()==13,"V3 replay preserved");
         check(Arrays.deepEquals(old.battle.kinds(),new int[][]{{0,25,8},{22,16,24}}),"V3 opponent preserved");
         for(int round=1;round<=16;round++){
-            Run x=BattleEngine.opponent(round,1234),y=BattleEngine.opponent(round,1234);
+            Run x=BattleEngine.opponent(round,1234,4),y=BattleEngine.opponent(round,1234,4);
             check(Arrays.equals(RunSave.encode(x),RunSave.encode(y)),"deterministic AI");
             int cost=0;Set<String> cells=new HashSet<>();
             for(Run.Placed it:x.pack){check(it.def().tier()<=Math.min(3,1+(round-1)/5)&&it.owner()<x.units(),"AI legal gear");cost+=it.def().cost();
@@ -65,7 +65,7 @@ public final class TacticalTest {
             for(Run.Unit u:x.team)if(u!=null)check(unlockRound(u.kind)<=round,"AI legal unit");
         }
         Run v=team(5,32);v.round=6;v.team[1]=new Run.Unit(9);v.startBattle();
-        Run copy=RunSave.decode(RunSave.encode(v));check(copy.battleRules==4&&copy.battle.frames().size()==v.battle.frames().size(),"v4 replay");
+        Run copy=RunSave.decode(RunSave.encode(v));check(copy.battleRules==5&&copy.battle.frames().size()==v.battle.frames().size(),"v4 replay");
         for(int i=0;i<v.battle.frames().size();i++){Frame x=v.battle.frames().get(i),y=copy.battle.frames().get(i);check(x.message().equals(y.message())&&Arrays.deepEquals(x.hp(),y.hp())&&Arrays.deepEquals(x.effects(),y.effects())&&x.blocked()==y.blocked(),"identical frame");}
         System.out.println("PASS "+checks+" tactical status, combo, resistance, reports, AI and migration checks");
     }
