@@ -32,7 +32,25 @@ public final class SmokeInstrumentation extends Instrumentation {
     void pause(long millis){SystemClock.sleep(millis);}
     // Curated deterministic demo scenario, using real game controls and real battle engine.
     void recordPlay()throws Exception{
-        startGame();pause(1400);tap(275,438);pause(1000);tap(550,578);pause(1000);
+        startGame();
+        // Confirm the app is visible before allowing the host to begin recording.
+        // On CI only, dismiss Android's first-use immersive confirmation if present.
+        for(int i=0;i<8;i++){
+            android.view.accessibility.AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
+            if(root!=null){
+                java.util.List<android.view.accessibility.AccessibilityNodeInfo> prompts=root.findAccessibilityNodeInfosByText("Viewing full screen");
+                java.util.List<android.view.accessibility.AccessibilityNodeInfo> buttons=root.findAccessibilityNodeInfosByText("GOT IT");
+                if(prompts.isEmpty()&&buttons.isEmpty())break;
+                for(android.view.accessibility.AccessibilityNodeInfo n:buttons){if(!n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)&&n.getParent()!=null)n.getParent().performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);}
+            }
+            pause(250);
+        }
+        File ready=new File(getTargetContext().getFilesDir(),"gameplay-ready");
+        File recording=new File(getTargetContext().getFilesDir(),"gameplay-recording");
+        if(!ready.createNewFile()&&!ready.isFile())throw new AssertionError("Ready marker");
+        for(int i=0;i<100&&!recording.isFile();i++)pause(100);
+        if(!recording.isFile())throw new AssertionError("Recorder not started");
+        pause(1400);tap(275,438);pause(1000);tap(550,578);pause(1000);
         tap(340,129);pause(700);tap(180,541);pause(1000);
         runOnMainSync(()->{
             Run demo=view.g;demo.round=4;demo.gold=20;demo.wins=2;
@@ -193,6 +211,7 @@ public final class SmokeInstrumentation extends Instrumentation {
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
 }
+
 
 
 

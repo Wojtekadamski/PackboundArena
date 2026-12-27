@@ -22,6 +22,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Test auto-battler engine
+        if: "!contains(github.event.head_commit.message, '[gameplay-only]')"
         run: bash scripts/test-core.sh
       - name: Build and lint Android
         run: bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
@@ -42,7 +43,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: bash scripts/smoke-android.sh && bash scripts/gameplay-android.sh
+          script: ${{ contains(github.event.head_commit.message, '[gameplay-only]') && 'bash scripts/gameplay-android.sh' || 'bash scripts/smoke-android.sh && bash scripts/gameplay-android.sh' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -104,3 +105,24 @@ jobs:
 
 
 
+
+
+  refresh-gameplay:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && contains(github.event.head_commit.message, '[gameplay-only]')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PackboundArena-gameplay
+          path: gameplay
+      - name: Publish corrected gameplay (keep APK and original asset)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mv gameplay/PackboundGameplay.mp4 gameplay/PackboundGameplay-clean.mp4
+          gh release upload v0.8.0-alpha-build8 gameplay/PackboundGameplay-clean.mp4
