@@ -275,6 +275,48 @@ public final class SmokeInstrumentation extends Instrumentation {
             tap(755,535);g=checkpoint(Run.Phase.SHOP,5);if(!g.pendingLoot().isEmpty()||!g.hasPackKind(48)||!g.earnedLoot(Legendary.FOREST_HEART))throw new AssertionError("Relic received");
             screenshot("53-legendary-in-pack");tap(965,514);if(view.itemDetailKind!=48)throw new AssertionError("Relic item details");screenshot("54-legendary-info");tap(850,140);
             tap(1020,39);tap(275,376);g=checkpoint(Run.Phase.SHOP,5);if(!g.hasPackKind(48)||!g.pendingLoot().isEmpty())throw new AssertionError("Relic resume");
+            // Guided equipment practice uses actual touch input and restores previous campaign byte-for-byte.
+            byte[] campaign=RunSave.encode(activity.load());tap(820,587);
+            if(view.tutorial==null||!view.tutorial.equipmentOnly||view.tutorial.step!=Tutorial.Step.GEAR_MOVE)throw new AssertionError("Equipment tutorial starts");
+            screenshot("55-equipment-ownership");drag(653,180,793,180);
+            if(view.tutorial.step!=Tutorial.Step.GEAR_ROTATE||view.tutorial.blade().owner()!=1)throw new AssertionError("Equipment owner move");
+            tap(655,585);if(view.tutorial.step!=Tutorial.Step.GEAR_LINK)throw new AssertionError("Equipment rotation");screenshot("56-equipment-rotation");
+            drag(933,180,793,251);if(view.tutorial.step!=Tutorial.Step.GEAR_INFO||view.g.synergy(view.tutorial.rune())==0)throw new AssertionError("Equipment adjacency");
+            screenshot("57-equipment-synergy");tap(965,514);if(view.itemDetailKind!=4||view.tutorial.step!=Tutorial.Step.GEAR_FIGHT)throw new AssertionError("Equipment Info lesson");
+            screenshot("58-equipment-info");tap(850,140);tapNow(410,596);
+            if(view.g.phase!=Run.Phase.BATTLE)throw new AssertionError("Equipment battle");if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
+            if(view.tutorial.step!=Tutorial.Step.GEAR_REPORT)throw new AssertionError("Equipment report step");
+            tap(550,435);if(!view.reportOpen||view.reportPage!=-1||view.tutorial.step!=Tutorial.Step.GEAR_FINISH)throw new AssertionError("Equipment report training");
+            screenshot("59-equipment-tutorial-report");tap(990,62);tap(550,435);
+            if(view.tutorial!=null||view.g.phase!=Run.Phase.SHOP||!java.util.Arrays.equals(campaign,RunSave.encode(activity.load())))throw new AssertionError("Equipment tutorial preserves save");
+            // Update parser, actual self APK verification, and grant-only installer provider.
+            String digest="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            org.json.JSONArray releaseList=new org.json.JSONArray();
+            for(int version:new int[]{14,13,16,15,99}){
+                String tag="v0.13."+version+"-alpha-build"+version;org.json.JSONObject asset=new org.json.JSONObject()
+                    .put("name",ApkUpdate.APK).put("browser_download_url",version==16?"https://example.com/PackboundArena.apk":ApkUpdate.REPO+"/releases/download/"+tag+"/"+ApkUpdate.APK)
+                    .put("state","uploaded").put("size",100).put("digest",version==15?"sha256:bad":"sha256:"+digest);
+                releaseList.put(new org.json.JSONObject().put("tag_name",tag).put("draft",version==99).put("assets",new org.json.JSONArray().put(asset)));
+            }
+            ApkUpdate.Release latest=ApkUpdate.findLatest(releaseList.toString(),13);
+            if(latest==null||latest.code()!=14||!ApkUpdate.official(latest)||!digest.equals(latest.sha()))throw new AssertionError("Release parser");
+            if(!ApkUpdate.allowed(new java.net.URL("https://release-assets.githubusercontent.com/object"))||ApkUpdate.allowed(new java.net.URL("https://evil.example/"))||ApkUpdate.allowed(new java.net.URL("http://github.com/")))throw new AssertionError("Redirect allowlist");
+            ApkUpdate.clear(activity);if(!ApkUpdate.folder(activity).mkdirs()&&!ApkUpdate.folder(activity).isDirectory())throw new AssertionError("Update folder");
+            byte[] ownApk=java.nio.file.Files.readAllBytes(new File(activity.getApplicationInfo().sourceDir).toPath());String ownSha=UpdateTransfer.digest(ownApk);
+            try(FileOutputStream file=new FileOutputStream(ApkUpdate.finalFile(activity))){UpdateTransfer.copyVerified(new ByteArrayInputStream(ownApk),file,ownApk.length,ownSha,n->{},()->false);}
+            long installed=ApkUpdate.installed(activity);ApkUpdate.verifyArchive(activity,ApkUpdate.finalFile(activity),installed);
+            boolean invalid=false;try{ApkUpdate.verifyArchive(activity,ApkUpdate.finalFile(activity),installed+1);}catch(IOException exception){invalid=true;}
+            if(!invalid)throw new AssertionError("APK wrong version accepted");
+            if(!ApkUpdate.prefs(activity).edit().putLong("size",ownApk.length).commit())throw new AssertionError("Update metadata");
+            android.net.Uri updateUri=ApkUpdate.uri(activity);try(InputStream in=activity.getContentResolver().openInputStream(updateUri)){
+                if(in==null)throw new AssertionError("APK provider");java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)md.update(b,0,n);
+                if(!UpdateTransfer.hex(md.digest()).equals(ownSha))throw new AssertionError("Provider SHA mismatch");
+            }
+            android.content.Intent installer=ApkUpdate.installer(activity);
+            if(!ApkUpdate.MIME.equals(installer.getType())||!updateUri.equals(installer.getData())||(installer.getFlags()&android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)==0)throw new AssertionError("Installer intent");
+            try{activity.getContentResolver().openFileDescriptor(android.net.Uri.parse("content://"+activity.getPackageName()+".apkupdate/run.pba"),"r");throw new AssertionError("Provider exposed private save");}catch(FileNotFoundException expected){}
+            ApkUpdate.clear(activity);
+            System.out.println("PACKBOUND_UPDATE_PASS");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }
