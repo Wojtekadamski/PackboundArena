@@ -61,7 +61,25 @@ final class TacticalAI {
             if(best<0)break;
             Run.Placed upgrade=null;if(rules>=7&&round>=4)for(Run.Placed it:r.pack)if(it.kind==best&&it.owner()==bx/2&&it.copies<4&&(upgrade==null||it.copies>upgrade.copies))upgrade=it;
             if(upgrade!=null)upgrade.copies++;else r.pack.add(new Run.Placed(r.nextUid++,best,bx,by,br));budget-=ITEMS.get(best).cost();
-        }return r;
+        }
+        if(rules>=10){
+            int countTalents=Math.max(0,Talent.earned(round)-(difficulty==Difficulty.EASY?1:0));
+            for(int i=0;i<countTalents;i++){
+                Talent choice=null;int bestScore=Integer.MIN_VALUE;
+                for(Talent t:r.talentChoices()){
+                    int score=0;for(Run.Placed it:r.pack){Kind kind=it.def().kind();score+=switch(t){
+                        case SHARPNESS->kind==Kind.BLADE?2:0;case RUNES->kind==Kind.ARCANE?2:0;case FORTIFY->kind==Kind.SHIELD?2:0;
+                        case MEDIC,RENEWAL->kind==Kind.FOOD||kind==Kind.HERB?2:0;case ELIXIR->kind==Kind.HERB?3:0;
+                        case ARTISAN->craftOnly(it.kind)?3:0;case ENGINEER->kind==Kind.TOOL?3:0;
+                        case LINK->r.pack.stream().anyMatch(other->r.adjacent(it,other))?1:0;default->0;};}
+                    if(t==Talent.VITALITY||t==Talent.FLANKER)score+=count;
+                    if(t==Talent.FORTRESS)score+=3;
+                    if(score>bestScore){bestScore=score;choice=t;}
+                }
+                if(choice==null||!r.chooseTalent(choice))break;
+            }
+        }
+        return r;
     }
 }
 

@@ -248,6 +248,19 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
             g=checkpoint(Run.Phase.RESULT,6);if(BattleReport.of(g.battle).gear.isEmpty())throw new AssertionError("Active report empty");
             tap(550,376);tap(710,61);if(view.reportPage!=-1)throw new AssertionError("Gear report tab");screenshot("46-active-item-report");tap(990,62);
+            // Earned talent point, select one of three, persistent stat improvement, no duplicate spending and scout talent report.
+            long talentSeed=1;for(;talentSeed<200;talentSeed++){Run probe=new Run(talentSeed);probe.round=2;if(probe.talentChoices().contains(Talent.VITALITY))break;}
+            Run talented=new Run(talentSeed);talented.pick(0);talented.round=2;talented.gold=20;int hp=talented.stats(0).hp();int talentIndex=talented.talentChoices().indexOf(Talent.VITALITY);
+            runOnMainSync(()->{view.g=talented;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(238,98);if(!view.talentOpen||talented.talentPoints()!=1)throw new AssertionError("Talent panel");screenshot("47-talent-choice");
+            tap(900,270+109*talentIndex);g=checkpoint(Run.Phase.SHOP,2);
+            if(!g.hasTalent(Talent.VITALITY)||g.talentPoints()!=0||g.stats(0).hp()!=hp+2)throw new AssertionError("Talent applied");
+            screenshot("48-talent-chosen");tap(920,101);tap(1020,39);tap(275,376);g=checkpoint(Run.Phase.SHOP,2);
+            if(!g.hasTalent(Talent.VITALITY)||g.stats(0).hp()!=hp+2||g.talentPoints()!=0)throw new AssertionError("Talent resume");
+            tap(326,596);tap(550,455);g=checkpoint(Run.Phase.SHOP,2);if(view.scouted==null||view.scouted.talents().isEmpty())throw new AssertionError("Scout talents");
+            screenshot("49-scout-talents");tap(920,115);tapNow(460,596);g=checkpoint(Run.Phase.BATTLE,2);
+            if(g.battle.maxHp()[0][0]!=hp+2||g.battleRules!=Run.CURRENT_RULES)throw new AssertionError("Talent battle");
+            if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }

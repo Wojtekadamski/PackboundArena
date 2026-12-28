@@ -4,7 +4,7 @@ import java.util.*;
 import static pl.packbound.arena.Catalog.*;
 
 public final class Run {
-    public static final int CURRENT_RULES=9;
+    public static final int CURRENT_RULES=10;
     public static final int COLS=6,MAX_COLS=8,ROWS=5,MAX_ROWS=7,LEGACY_SLOTS=3,SLOTS=4,OFFERS=4,STASH_SLOTS=4,MAX_ROUNDS=16,WIN_TARGET=10;
     public enum Phase { PICK, SHOP, BATTLE, RESULT, WON, LOST }
     public static final class Unit {
@@ -51,6 +51,7 @@ public final class Run {
     public final Offer[] offers=new Offer[OFFERS];
     public final Stored[] stash=new Stored[STASH_SLOTS];public ShopFocus shopFocus=ShopFocus.BALANCED;
     public Contract contract;public long scoutSeed;
+    private final ArrayList<Talent> talents=new ArrayList<>();
     public Phase phase=Phase.PICK;public int round=1,gold=10,hearts=5,wins,losses,draws,nextUid=1;public long rng,battleSeed;
     public ChallengeModifier modifier=ChallengeModifier.NONE;public GameMode mode=GameMode.STANDARD;public Difficulty difficulty=Difficulty.NORMAL;public long day,runId;public int peakRank=1;public boolean profileRecorded,alternateStarters;
     public PlayerClass playerClass=PlayerClass.ADVENTURER;public Formation formation=Formation.BALANCED;public int cols=COLS;
@@ -63,6 +64,30 @@ public final class Run {
         if(mode==GameMode.DAILY)rng=GameMode.dailySeed(day);return true;
     }
     public Rival rival(){return battleRules>=8||phase==Phase.SHOP?Rival.forRound(round,mode==GameMode.DAILY?day:runId):null;}
+    public List<Talent> talents(){return List.copyOf(talents);}
+    public boolean hasTalent(Talent t){return talents.contains(t);}
+    public int talentPoints(){return Math.max(0,Talent.earned(round)-talents.size());}
+    long talentSeed(){return mode==GameMode.DAILY?GameMode.dailySeed(day):runId;}
+    public List<Talent> talentChoices(){return talentPoints()>0?Talent.choices(talentSeed(),talents):List.of();}
+    public boolean chooseTalent(Talent t){
+        if(phase!=Phase.SHOP||t==null||!talentChoices().contains(t))return false;
+        talents.add(t);return true;
+    }
+    boolean hasGear(int slot,Kind kind){
+        for(Placed p:pack)if(p.owner()==slot&&p.def().kind()==kind)return true;return false;
+    }
+    public ActiveItem activeSpec(Placed p){return activeSpec(p,CURRENT_RULES);}
+    ActiveItem activeSpec(Placed p,int rules){
+        ActiveItem base=ActiveItem.of(p.kind,p.copies);if(rules<10||talents.isEmpty())return base;
+        int power=base.power(),cooldown=base.cooldown();Kind kind=base.kind();
+        if(hasTalent(Talent.RUNES)&&kind==Kind.ARCANE)power++;
+        if(hasTalent(Talent.FORTIFY)&&kind==Kind.SHIELD)power++;
+        if(hasTalent(Talent.MEDIC)&&(kind==Kind.FOOD||kind==Kind.HERB))power+=2;
+        if(hasTalent(Talent.ENGINEER)&&kind==Kind.TOOL){power++;cooldown--;}
+        if(hasTalent(Talent.ARTISAN)&&kind!=Kind.TOOL&&craftOnly(p.kind))power++;
+        if(hasTalent(Talent.LINK)&&team[p.owner()]!=null)for(Placed other:pack)if(other.uid!=p.uid&&team[other.owner()]!=null&&adjacent(p,other)){cooldown--;break;}
+        return new ActiveItem(kind,power,Math.max(4,cooldown),base.charges());
+    }
     public List<Contract> contracts(){return Contract.offers(this);}
     public boolean canChooseContract(Contract choice){
         return phase==Phase.SHOP&&choice!=null&&contracts().contains(choice)&&gold+(contract==null?0:contract.stake)>=choice.stake;
@@ -169,6 +194,15 @@ public final class Run {
             case FLANK->{if(slot>0){atk+=2;hp=Math.max(1,hp-2);}}
             case WARD->{guard+=3;cd++;}
             default->{}
+        }
+        if(rules>=10&&!talents.isEmpty()){
+            if(hasTalent(Talent.SHARPNESS)&&hasGear(slot,Kind.BLADE))atk++;
+            if(hasTalent(Talent.FLANKER)&&slot>0)atk++;
+            if(hasTalent(Talent.FORTRESS)&&slot==0){hp+=2;armor++;}
+            if(hasTalent(Talent.VITALITY))hp+=2;
+            if(hasTalent(Talent.FORTIFY)&&hasGear(slot,Kind.SHIELD))guard+=2;
+            if(hasTalent(Talent.RENEWAL)&&(hasGear(slot,Kind.HERB)||hasGear(slot,Kind.FOOD)))regen++;
+            if(hasTalent(Talent.ELIXIR)&&hasGear(slot,Kind.HERB))hp+=3;
         }
         if(rules>=8&&modifier==ChallengeModifier.FACTION_SPOTLIGHT&&u.faction()==modifier.faction(day))hp+=3;
         return new Stats(hp,atk,Math.min(12,armor),Math.max(2,cd),syn,Math.min(18,guard),Math.min(6,regen),Math.min(4,burn),Math.min(2,frost));

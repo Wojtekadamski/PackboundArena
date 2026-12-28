@@ -62,7 +62,7 @@ public final class ActiveItemTest {
         equivalent(old.battle,RunSave.decode(RunSave.encode(old)).battle);
         Run newRun=new Run(934);newRun.pick(0);newRun.round=4;newRun.gold=20;newRun.team[1]=new Run.Unit(8);newRun.pack.add(new Run.Placed(newRun.nextUid++,5,0,2,0));
         check(newRun.buyScout()&&newRun.startBattle(),"scout active item battle");
-        Run newSaved=RunSave.decode(RunSave.encode(newRun));check(newSaved.battleRules==9,"new version");equivalent(newRun.battle,newSaved.battle);conservation(newSaved.battle);
+        Run newSaved=RunSave.decode(RunSave.encode(newRun));check(newSaved.battleRules==Run.CURRENT_RULES,"new version");equivalent(newRun.battle,newSaved.battle);conservation(newSaved.battle);
         System.out.println("PASS "+checks+" active item timing, adjacency, actual effects, reports and legacy replay checks");
     }
 }

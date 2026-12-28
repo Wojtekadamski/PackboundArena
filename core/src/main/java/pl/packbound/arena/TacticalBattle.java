@@ -44,7 +44,7 @@ final class TacticalBattle {
         final Fighter owner;final Run.Placed item;final ActiveItem spec;
         final ArrayList<Gear> neighbors=new ArrayList<>();
         int next,uses,lastUsed=-1;
-        Gear(Fighter owner,Run.Placed item){this.owner=owner;this.item=item;spec=ActiveItem.of(item.kind,item.copies);next=spec.firstReady();}
+        Gear(Fighter owner,Run.Placed item,ActiveItem spec){this.owner=owner;this.item=item;this.spec=spec;next=spec.firstReady();}
         boolean available(){return owner.alive()&&(spec.charges()==0||uses<spec.charges());}
         String name(){return item.def().name();}
     }
@@ -57,7 +57,7 @@ final class TacticalBattle {
         Run[] runs={a,b};for(int side=0;side<2;side++)for(int slot=0;slot<slots;slot++)if(runs[side].team[slot]!=null)f[side][slot]=new Fighter(runs[side],side,slot,rules);
         if(activeGear)for(int side=0;side<2;side++){
             ArrayList<Gear> equipped=new ArrayList<>();
-            for(Run.Placed it:runs[side].pack){int owner=it.owner();if(owner<slots&&f[side][owner]!=null)equipped.add(new Gear(f[side][owner],it));}
+            for(Run.Placed it:runs[side].pack){int owner=it.owner();if(owner<slots&&f[side][owner]!=null)equipped.add(new Gear(f[side][owner],it,runs[side].activeSpec(it,rules)));}
             equipped.sort(Comparator.comparingInt(g->g.item.uid));
             for(Gear g:equipped)for(Gear other:equipped)if(g!=other&&runs[side].adjacent(g.item,other.item))g.neighbors.add(other);
             gear.addAll(equipped);
