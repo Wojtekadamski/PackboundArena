@@ -12,7 +12,7 @@ public final class RivalTest {
     static Run day(long day){Run r=new Run(day);check(r.configure(GameMode.DAILY,Difficulty.EASY,day,day,false),"daily config");r.pick(0);return r;}
     static void roundTrip(Run g)throws Exception{check(Arrays.equals(RunSave.encode(g),RunSave.encode(RunSave.decode(RunSave.encode(g)))),"stable save");}
     public static void main(String[] args)throws Exception{
-        check(CREATURES.size()==42&&ITEMS.size()==48&&RECIPES.size()==20,"expanded catalog");
+        check(CREATURES.size()==42&&ITEMS.size()==54&&RECIPES.size()==20,"expanded catalog");
         check(creaturePool(1,8).size()==12&&creaturePool(3,8).size()==28&&creaturePool(6,8).size()==42,"new tier gates");
         check(creaturePool(6,7).size()==30,"legacy 30");
         Result fire=BattleEngine.fight(team(31,2,2,2,2),sturdy(8),12);

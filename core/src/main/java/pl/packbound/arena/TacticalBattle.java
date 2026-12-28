@@ -192,6 +192,32 @@ final class TacticalBattle {
     }
     private boolean activate(Gear g){
         Fighter owner=g.owner;int power=g.spec.power();
+        if(g.spec.legendaryId()==48){
+            if(owner.hp*100L>owner.max*65L||owner.hp>=owner.max)return false;
+            int n=Math.min(power,owner.max-owner.hp);owner.hp+=n;emitGear(g,owner,"puls życia",-n,0);return true;
+        }
+        if(g.spec.legendaryId()==50){
+            boolean wounded=false;for(Fighter a:f[owner.side])if(a!=null&&a.alive()&&a.hp*100L<=a.max*65L)wounded=true;
+            if(!wounded)return false;
+            for(Fighter a:f[owner.side])if(a!=null&&a.alive()&&a.hp<a.max){
+                int n=Math.min(power,a.max-a.hp);a.hp+=n;emitGear(g,a,"fala leczenia",-n,0);
+            }
+            return true;
+        }
+        if(g.spec.legendaryId()==51){
+            int count=0;for(Fighter a:f[owner.side])if(a!=null&&a.alive()&&!a.has(Status.STUN,tick)&&a.next>tick+1){
+                a.next=Math.max(tick+1,a.next-power);count++;
+            }
+            if(count==0)return false;emitGear(g,owner,"przyspiesza ataki: "+count+" sojuszników",0,0);return true;
+        }
+        if(g.spec.legendaryId()==53){
+            ArrayList<Gear> targets=new ArrayList<>();for(Gear a:g.neighbors)if(a.spec.kind()!=Kind.TOOL&&a.available()&&a.next>tick+1)targets.add(a);
+            targets.sort(Comparator.comparingInt((Gear a)->a.next).thenComparingInt(a->a.item.uid));
+            int count=Math.min(2,targets.size());if(count==0)return false;
+            for(int i=0;i<count;i++){Gear target=targets.get(i);int delta=Math.min(power,target.next-tick-1);target.next-=delta;emitGear(g,target.owner,"przyspiesza "+target.name()+" o "+delta+" tyk.",0,0);}
+            return true;
+        }
+
         switch(g.spec.kind()){
             case BLADE,ARCANE->{
                 Fighter enemy=taunting(1-owner.side);if(enemy==null)enemy=first(1-owner.side);if(enemy==null)return false;
@@ -199,7 +225,10 @@ final class TacticalBattle {
                 int actual=g.spec.kind()==Kind.BLADE?Math.max(1,power-armor):power;
                 int block=Math.min(actual,enemy.shield);enemy.shield-=block;int loss=Math.min(enemy.hp,actual-block);
                 enemy.hp-=loss;if(loss>0)enemy.lastHurt=tick;if(!enemy.alive())enemy.effects.clear();
-                emitGear(g,enemy,g.spec.label(),loss,block);return true;
+                emitGear(g,enemy,g.spec.label(),loss,block);
+                if(enemy.alive()&&g.spec.legendaryId()==49)apply(owner,enemy,Status.BURN,3);
+                if(enemy.alive()&&g.spec.legendaryId()==52)apply(owner,enemy,Status.MARK,3);
+                return true;
             }
             case SHIELD->{
                 if(owner.lastHurt<1||owner.lastHurt<=g.lastUsed||owner.shield>3)return false;

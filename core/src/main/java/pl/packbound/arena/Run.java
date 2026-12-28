@@ -4,7 +4,7 @@ import java.util.*;
 import static pl.packbound.arena.Catalog.*;
 
 public final class Run {
-    public static final int CURRENT_RULES=10;
+    public static final int CURRENT_RULES=11;
     public static final int COLS=6,MAX_COLS=8,ROWS=5,MAX_ROWS=7,LEGACY_SLOTS=3,SLOTS=4,OFFERS=4,STASH_SLOTS=4,MAX_ROUNDS=16,WIN_TARGET=10;
     public enum Phase { PICK, SHOP, BATTLE, RESULT, WON, LOST }
     public static final class Unit {
@@ -52,6 +52,7 @@ public final class Run {
     public final Stored[] stash=new Stored[STASH_SLOTS];public ShopFocus shopFocus=ShopFocus.BALANCED;
     public Contract contract;public long scoutSeed;
     private final ArrayList<Talent> talents=new ArrayList<>();
+    int earnedRelics,pendingRelics;
     public Phase phase=Phase.PICK;public int round=1,gold=10,hearts=5,wins,losses,draws,nextUid=1;public long rng,battleSeed;
     public ChallengeModifier modifier=ChallengeModifier.NONE;public GameMode mode=GameMode.STANDARD;public Difficulty difficulty=Difficulty.NORMAL;public long day,runId;public int peakRank=1;public boolean profileRecorded,alternateStarters;
     public PlayerClass playerClass=PlayerClass.ADVENTURER;public Formation formation=Formation.BALANCED;public int cols=COLS;
@@ -64,6 +65,27 @@ public final class Run {
         if(mode==GameMode.DAILY)rng=GameMode.dailySeed(day);return true;
     }
     public Rival rival(){return battleRules>=8||phase==Phase.SHOP?Rival.forRound(round,mode==GameMode.DAILY?day:runId):null;}
+    public List<Legendary> pendingLoot(){
+        ArrayList<Legendary> out=new ArrayList<>();for(Legendary l:Legendary.values())if((pendingRelics&l.bit())!=0)out.add(l);return List.copyOf(out);
+    }
+    public boolean earnedLoot(Legendary l){return l!=null&&(earnedRelics&l.bit())!=0;}
+    public Legendary currentLoot(){
+        Legendary l=Legendary.forRival(rival());return l!=null&&(pendingRelics&l.bit())!=0?l:null;
+    }
+    public boolean canClaimLoot(Legendary l){
+        return phase==Phase.SHOP&&l!=null&&(pendingRelics&l.bit())!=0&&(firstFit(l.itemId)!=null||freeStash()>=0);
+    }
+    public boolean claimLoot(Legendary l){
+        if(!canClaimLoot(l))return false;
+        int[] pos=firstFit(l.itemId);if(pos!=null)pack.add(new Placed(nextUid++,l.itemId,pos[0],pos[1],pos[2]));
+        else stash[freeStash()]=new Stored(nextUid++,l.itemId,0);
+        pendingRelics&=~l.bit();return true;
+    }
+    public int lootGold(){return Math.max(0,Math.min(Legendary.GOLD_ALTERNATIVE,20-gold));}
+    public boolean sellLoot(Legendary l){
+        if(phase!=Phase.SHOP||l==null||(pendingRelics&l.bit())==0||lootGold()==0)return false;
+        gold+=lootGold();pendingRelics&=~l.bit();return true;
+    }
     public List<Talent> talents(){return List.copyOf(talents);}
     public boolean hasTalent(Talent t){return talents.contains(t);}
     public int talentPoints(){return Math.max(0,Talent.earned(round)-talents.size());}
@@ -86,7 +108,7 @@ public final class Run {
         if(hasTalent(Talent.ENGINEER)&&kind==Kind.TOOL){power++;cooldown--;}
         if(hasTalent(Talent.ARTISAN)&&kind!=Kind.TOOL&&craftOnly(p.kind))power++;
         if(hasTalent(Talent.LINK)&&team[p.owner()]!=null)for(Placed other:pack)if(other.uid!=p.uid&&team[other.owner()]!=null&&adjacent(p,other)){cooldown--;break;}
-        return new ActiveItem(kind,power,Math.max(4,cooldown),base.charges());
+        return new ActiveItem(kind,power,Math.max(4,cooldown),base.charges(),base.legendaryId());
     }
     public List<Contract> contracts(){return Contract.offers(this);}
     public boolean canChooseContract(Contract choice){
@@ -175,6 +197,7 @@ public final class Run {
                 switch(p.kind){case 18:burn+=2;break;case 19:guard+=4;break;case 20:regen+=2;break;case 22:guard+=6;break;case 23:regen+=4;break;case 24:frost++;break;case 26:burn+=3;regen+=2;break;case 27:guard+=5;regen+=3;break;}
                 if(rules>=5)switch(p.kind){case 40:guard+=3;break;case 41:regen+=4;break;case 42:guard+=5;burn+=2;break;case 43:frost++;break;}
                 if(rules>=8)switch(p.kind){case 46:guard+=3;break;case 47:regen+=2;break;}
+                if(rules>=11&&p.kind==48)regen+=2;
                 if(rules>=5){
                     if(playerClass==PlayerClass.ALCHEMIST&&i.kind()==Kind.HERB)hp++;
                     if(playerClass==PlayerClass.DRUID&&i.kind()==Kind.FOOD)hp++;
@@ -267,7 +290,7 @@ public final class Run {
         int tier=Math.min(3,1+(round-1)/4);
         for(int i=0;i<OFFERS;i++){if(preserve&&offers[i]!=null&&offers[i].frozen)continue;
             if(i<shopFocus.creatures){List<Integer> pool=creaturePool(round,8);offers[i]=new Offer(true,pool.get(random(pool.size())));}
-            else{ArrayList<Integer> ids=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(!craftOnly(k)&&ITEMS.get(k).tier()<=tier)ids.add(k);offers[i]=new Offer(false,ids.get(random(ids.size())));}
+            else{ArrayList<Integer> ids=new ArrayList<>();for(int k=0;k<ITEMS.size();k++)if(!craftOnly(k)&&!legendary(k)&&ITEMS.get(k).tier()<=tier)ids.add(k);offers[i]=new Offer(false,ids.get(random(ids.size())));}
         }
     }
     public boolean reroll(){if(phase!=Phase.SHOP||gold<rerollCost())return false;gold-=rerollCost();fillOffers(true);return true;}
@@ -282,7 +305,7 @@ public final class Run {
     private void setCopies(int uid,int copies){Placed p=byId(uid);if(p!=null){p.copies=copies;return;}int slot=storedSlotForUid(uid);if(slot>=0){Stored s=stash[slot];stash[slot]=new Stored(s.uid(),s.kind(),s.rot(),copies);}}
     private void removeItem(int uid){Placed p=byId(uid);if(p!=null){pack.remove(p);return;}int slot=storedSlotForUid(uid);if(slot>=0)stash[slot]=null;}
     public boolean canMergeItems(int source,int target){
-        int a=itemCopies(source),b=itemCopies(target);return phase==Phase.SHOP&&source!=target&&a>0&&b>0&&itemKind(source)==itemKind(target)&&a+b<=4;
+        int a=itemCopies(source),b=itemCopies(target);return phase==Phase.SHOP&&source!=target&&a>0&&b>0&&!legendary(itemKind(target))&&itemKind(source)==itemKind(target)&&a+b<=4;
     }
     public boolean mergeItems(int source,int target){
         if(!canMergeItems(source,target))return false;int copies=itemCopies(source)+itemCopies(target);setCopies(target,copies);removeItem(source);return true;
@@ -294,11 +317,11 @@ public final class Run {
         for(Stored s:stash)if(s!=null&&s.kind()==kind&&s.copies()<4&&s.copies()>best){uid=s.uid();best=s.copies();}
         return uid;
     }
-    public boolean canUpgradeOffer(int i,int uid){Offer o=purchasable(i);return o!=null&&!o.creature&&itemKind(uid)==o.kind&&itemCopies(uid)>0&&itemCopies(uid)<4;}
+    public boolean canUpgradeOffer(int i,int uid){Offer o=purchasable(i);return o!=null&&!o.creature&&!legendary(o.kind)&&itemKind(uid)==o.kind&&itemCopies(uid)>0&&itemCopies(uid)<4;}
     public boolean upgradeOffer(int i,int uid){
         if(!canUpgradeOffer(i,uid))return false;Offer o=offers[i];setCopies(uid,itemCopies(uid)+1);paid(i,o);return true;
     }
-    private Offer purchasable(int index){if(phase!=Phase.SHOP||index<0||index>=OFFERS)return null;Offer o=offers[index];return o!=null&&gold>=offerPrice(o)?o:null;}
+    private Offer purchasable(int index){if(phase!=Phase.SHOP||index<0||index>=OFFERS)return null;Offer o=offers[index];return o!=null&&(o.creature||!legendary(o.kind))&&gold>=offerPrice(o)?o:null;}
     private void paid(int index,Offer o){gold-=offerPrice(o);offers[index]=null;}
     public boolean canBuyItemAt(int i,int x,int y,int rot){Offer o=purchasable(i);Placed target=itemAt(x,y);
         return o!=null&&!o.creature&&(target!=null&&canUpgradeOffer(i,target.uid)||canPlace(o.kind,x,y,rot,-1));}
@@ -356,7 +379,11 @@ public final class Run {
     public boolean resolveBattle(){
         if(phase!=Phase.BATTLE||battleSeed==0)return false;if(battle==null)battle=BattleEngine.fight(this,battleSeed);
         lastOutcome=battle.outcome();if(lastOutcome>0)wins++;else if(lastOutcome<0){losses++;hearts=Math.max(0,hearts-1);}else draws++;
-        if(mode!=GameMode.ENDLESS&&wins>=WIN_TARGET)phase=Phase.WON;else if(hearts==0||mode!=GameMode.ENDLESS&&round>=MAX_ROUNDS||round>=Integer.MAX_VALUE-1)phase=Phase.LOST;else phase=Phase.RESULT;return true;
+        if(mode!=GameMode.ENDLESS&&wins>=WIN_TARGET)phase=Phase.WON;else if(hearts==0||mode!=GameMode.ENDLESS&&round>=MAX_ROUNDS||round>=Integer.MAX_VALUE-1)phase=Phase.LOST;else phase=Phase.RESULT;
+        if(battleRules>=11&&phase==Phase.RESULT&&lastOutcome>0){
+            Legendary l=Legendary.forRival(rival());if(l!=null&&!earnedLoot(l)){earnedRelics|=l.bit();pendingRelics|=l.bit();}
+        }
+        return true;
     }
     public boolean nextRound(){if(phase!=Phase.RESULT)return false;int rivalReward=rival()!=null&&lastOutcome>0?2:0,contractReward=contractReward();contract=null;scoutSeed=0;round++;gold=Math.min(20,gold+contractReward+8+difficulty.income+modifier.income+rivalReward+(lastOutcome>0?1:0)+((round-2)%3==0&&playerClass==PlayerClass.ADVENTURER?2:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=CURRENT_RULES;return true;}
 }

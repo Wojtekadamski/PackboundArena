@@ -39,7 +39,7 @@ final class TacticalAI {
             r.team[i].copies=Math.min(5,1+Math.max(0,(round-3+(rules>=6?difficulty.rankOffset:0))/3)*2);
         }
         int tier=Math.min(3,1+(round-1)/5),limit=Math.min(10,round+1),budget=Math.max(2,Math.min(rules>=5&&count==4?34:29,5+Math.min(round,100)*2)+(rules>=6?difficulty.budget+Math.min(20,r.threat()):0)+(rules>=8&&rival!=null?2:0));
-        ArrayList<Integer> available=new ArrayList<>();for(int k=0;k<(rules<5?V4_ITEM_COUNT:ITEMS.size());k++)if((!craftOnly(k)||rules>=8&&rival!=null&&round>=8&&ITEMS.get(k).kind()==rival.gear)&&ITEMS.get(k).tier()<=tier)available.add(k);
+        ArrayList<Integer> available=new ArrayList<>();for(int k=0;k<(rules<5?V4_ITEM_COUNT:V12_ITEM_COUNT);k++)if((!craftOnly(k)||rules>=8&&rival!=null&&round>=8&&ITEMS.get(k).kind()==rival.gear)&&ITEMS.get(k).tier()<=tier)available.add(k);
         for(int j=0;j<limit&&budget>=2;j++){
             int best=-1,bx=0,by=0,br=0,bestScore=Integer.MIN_VALUE;
             // Evaluate a few offers, choosing positions that favor real owners and adjacent synergies.

@@ -43,7 +43,7 @@ public final class Catalog {
     public record Creature(String name,String role,int hp,int attack,int armor,int cooldown,int cost,Ability ability,int color,String description){}
     public record Item(String name,Kind kind,int[][] shape,int hp,int attack,int armor,int speed,int cost,int tier,String description){}
     public record Recipe(int first,int second,int result,int fee,String name){}
-    public static final int LEGACY_ITEM_COUNT=18, V3_ITEM_COUNT=32, V4_ITEM_COUNT=38,V8_ITEM_COUNT=44;
+    public static final int LEGACY_ITEM_COUNT=18, V3_ITEM_COUNT=32, V4_ITEM_COUNT=38,V8_ITEM_COUNT=44,V12_ITEM_COUNT=48;
     public static final List<Recipe> RECIPES=Collections.unmodifiableList(Arrays.asList(
         new Recipe(0,4,18,1,"Żarowe ostrze"),
         new Recipe(1,3,19,1,"Tarcza korzeni"),
@@ -67,6 +67,7 @@ public final class Catalog {
         new Recipe(8,35,47,2,"Bułka odnowy")
     ));
     public static Recipe recipe(int a,int b){for(Recipe r:RECIPES)if(r.first()==a&&r.second()==b||r.first()==b&&r.second()==a)return r;return null;}
+    public static boolean legendary(int id){return id>=V12_ITEM_COUNT&&id<V12_ITEM_COUNT+6;}
     public static boolean craftOnly(int id){return id>=18&&id<=27||id>=38&&id<=47;}
     public static final List<Creature> CREATURES=Collections.unmodifiableList(Arrays.asList(
       new Creature("Mossback","Tank",17,4,2,5,3,Ability.GUARD,0xff85bf70,"Osłona całej drużyny na początku."),
@@ -161,7 +162,13 @@ public final class Catalog {
       new Item("Kieł rzeźnika",Kind.BLADE,s(0,0,0,1,1,1),0,6,0,0,7,2,"+6 ATK; co 2 ataki krwawienie."),
       new Item("Grot mechanika",Kind.BLADE,s(0,0,1,0,1,1),0,5,0,1,8,2,"+5 ATK i −1 odstępu ataku."),
       new Item("Amulet mechanika",Kind.SHIELD,s(0,0,1,0),2,0,2,1,8,2,"+2 HP, +2 pancerza, −1 odstępu; początkowa osłona 3."),
-      new Item("Bułka odnowy",Kind.FOOD,s(0,0,1,0,0,1),7,1,0,0,9,3,"+7 HP i +1 ATK; regeneracja 2 i oczyszczanie co 3 akcje.")
+      new Item("Bułka odnowy",Kind.FOOD,s(0,0,1,0,0,1),7,1,0,0,9,3,"+7 HP i +1 ATK; regeneracja 2 i oczyszczanie co 3 akcje."),
+      new Item("Serce puszczy",Kind.HERB,s(0,0,1,0,0,1),6,0,1,0,4,3,"+6 HP, +1 pancerza i +2 regeneracji. Legendarny łup Kręgu Puszczy."),
+      new Item("Korona feniksa",Kind.BLADE,s(0,0,0,1,0,2,1,2),1,7,0,0,4,3,"+1 HP, +7 ATK. Legendarny łup Kompanii Żaru."),
+      new Item("Perła przypływu",Kind.FOOD,s(0,0,1,0,0,1,1,1),6,0,1,0,4,3,"+6 HP, +1 pancerza. Legendarny łup Gwardii Fali."),
+      new Item("Pióro burzy",Kind.TOOL,s(0,0,0,1,1,1),1,2,0,1,4,3,"+1 HP, +2 ATK, −1 odstępu ataku. Legendarny łup Łowców Burzy."),
+      new Item("Pryzmat astralny",Kind.ARCANE,s(0,0,1,0,1,1),2,5,0,0,4,3,"+2 HP, +5 ATK. Legendarny łup Kręgu Run."),
+      new Item("Zegar mistrza",Kind.TOOL,s(0,0,1,0,0,1,1,1),0,1,2,1,4,3,"+1 ATK, +2 pancerza, −1 odstępu ataku. Legendarny łup Żelaznej Karawany.")
     ));
 }
 

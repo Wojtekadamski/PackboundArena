@@ -261,6 +261,20 @@ public final class SmokeInstrumentation extends Instrumentation {
             screenshot("49-scout-talents");tap(920,115);tapNow(460,596);g=checkpoint(Run.Phase.BATTLE,2);
             if(g.battle.maxHp()[0][0]!=hp+2||g.battleRules!=Run.CURRENT_RULES)throw new AssertionError("Talent battle");
             if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
+            // Win a real special-rival battle, claim its one-time legendary reward and verify persistence.
+            Run champion=new Run(6);champion.pick(0);champion.round=4;champion.gold=4;champion.team[0]=new Run.Unit(22);champion.team[1]=new Run.Unit(25);champion.team[2]=new Run.Unit(29);
+            for(Run.Unit u:champion.team)if(u!=null)u.copies=5;champion.peakRank=3;champion.pack.clear();
+            for(int slot=0;slot<3;slot++){int x=slot*2;champion.pack.add(new Run.Placed(champion.nextUid++,6,x,0,0,4));champion.pack.add(new Run.Placed(champion.nextUid++,2,x+1,0,0,4));champion.pack.add(new Run.Placed(champion.nextUid++,4,x+1,1,0,4));}
+            runOnMainSync(()->{view.g=champion;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(430,97);if(!view.rivalOpen||champion.rival()!=Rival.MOSS_CIRCLE)throw new AssertionError("Legendary rival preview");screenshot("50-legendary-preview");tap(550,508);
+            tapNow(460,596);g=checkpoint(Run.Phase.BATTLE,4);if(g.battle.outcome()!=1)throw new AssertionError("Legendary fixture must win");
+            if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();g=checkpoint(Run.Phase.RESULT,4);
+            if(g.currentLoot()!=Legendary.FOREST_HEART||g.hasPackKind(48))throw new AssertionError("Rival reward pending");screenshot("51-legendary-win");
+            tap(550,435);g=checkpoint(Run.Phase.SHOP,5);if(g.pendingLoot().size()!=1)throw new AssertionError("Legendary persists to shop");
+            tap(676,39);if(!view.lootOpen)throw new AssertionError("Loot modal");screenshot("52-legendary-choice");
+            tap(755,535);g=checkpoint(Run.Phase.SHOP,5);if(!g.pendingLoot().isEmpty()||!g.hasPackKind(48)||!g.earnedLoot(Legendary.FOREST_HEART))throw new AssertionError("Relic received");
+            screenshot("53-legendary-in-pack");tap(965,514);if(view.itemDetailKind!=48)throw new AssertionError("Relic item details");screenshot("54-legendary-info");tap(850,140);
+            tap(1020,39);tap(275,376);g=checkpoint(Run.Phase.SHOP,5);if(!g.hasPackKind(48)||!g.pendingLoot().isEmpty())throw new AssertionError("Relic resume");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }

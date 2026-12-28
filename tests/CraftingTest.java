@@ -12,7 +12,7 @@ public final class CraftingTest {
     static Run legacy(String name)throws Exception{return RunSave.decode(Base64.getMimeDecoder().decode(Files.readString(Path.of("tests/fixtures/"+name+".b64"))));}
     static void invariant(Run r){Set<Integer> cells=new HashSet<>();for(Run.Placed p:r.pack)for(int[] a:p.cells()){int x=p.x+a[0],y=p.y+a[1];check(x>=0&&x<Run.COLS&&y>=0&&y<r.rows,"within bounds");check(cells.add(y*Run.COLS+x),"no overlap");}}
     public static void main(String[] args)throws Exception{
-        check(ITEMS.size()==48&&RECIPES.size()==20,"catalog");Set<Integer> result=new HashSet<>();for(Recipe rec:RECIPES){check(result.add(rec.result())&&craftOnly(rec.result()),"unique recipe");check(recipe(rec.second(),rec.first())==rec,"order independent");}
+        check(ITEMS.size()==54&&RECIPES.size()==20,"catalog");Set<Integer> result=new HashSet<>();for(Recipe rec:RECIPES){check(result.add(rec.result())&&craftOnly(rec.result()),"unique recipe");check(recipe(rec.second(),rec.first())==rec,"order independent");}
         Run old=legacy("v1-shop");check(old.rows==5&&old.phase==Run.Phase.SHOP&&old.battleRules==1&&old.pack.size()==4,"v1 shop");
         Run pre=legacy("v1-battle");check(pre.phase==Run.Phase.BATTLE&&pre.battleRules==1&&pre.battle.outcome()==-1&&pre.battle.frames().size()==15,"legacy replay unchanged");
         Run post=legacy("v1-result");check(post.phase==Run.Phase.RESULT&&post.lastOutcome==-1&&post.battle.outcome()==-1,"legacy result unchanged");

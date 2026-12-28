@@ -22,7 +22,7 @@ public final class ContractTest {
         check(r.resolveBattle(),"resolve combat");
     }
     static byte[] v9(Run r)throws Exception{
-        byte[] v10=RunSave.encode(r);byte[] raw=Arrays.copyOf(v10,v10.length-18);raw[7]=9;
+        byte[] v10=RunSave.encode(r);byte[] raw=Arrays.copyOf(v10,v10.length-20);raw[7]=9;
         CRC32 crc=new CRC32();crc.update(raw);ByteArrayOutputStream out=new ByteArrayOutputStream();out.write(raw);
         new DataOutputStream(out).writeLong(crc.getValue());return out.toByteArray();
     }

@@ -11,14 +11,14 @@ final class ArenaView extends View {
     static final float BX=618,BY=146,CELL=70;
     final MainActivity host;final ArenaArt art;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final ArrayList<Hit> hits=new ArrayList<>();
     Run g,previousGame;Tutorial tutorial;boolean menu=true,previousMenu,previousRecipes,previousStash;int previousRecipePage;Recipe recipeHint,recipeDetail;int itemDetailKind=-1,detailOwner=-1,detailCopies=1;final HashSet<Integer> readyUids=new HashSet<>();int selectedUid=-1,selectedUnit=-1,focus=-1,dragUid=-1,grabX,grabY,battleCursor,speed=1,craftIndex;
-    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen,setupOpen,profileOpen,alternatePage,stashOpen,rivalOpen,contractOpen,scoutOpen,talentOpen;Run scouted;
+    boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen,setupOpen,profileOpen,alternatePage,stashOpen,rivalOpen,contractOpen,scoutOpen,talentOpen,lootOpen;Run scouted;int lootIndex;
     int selectedOffer=-1,selectedStored=-1,offerRot,dragOffer=-1,dragStored=-1,dragRot;
     static final RectF STASH_TARGET=new RectF(323,257,544,286);
     GameMode selectedMode=GameMode.STANDARD,rankMode=GameMode.STANDARD;Difficulty selectedDifficulty=Difficulty.NORMAL,rankDifficulty=Difficulty.NORMAL;int profileTab;int codexPage,codexSheet,reportPage,recipePage,gearPage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
     void suspend(){if(g!=null&&tutorial==null)host.store(g);}
-    void back(){if(talentOpen){talentOpen=false;invalidate();return;}if(scoutOpen){scoutOpen=false;scouted=null;invalidate();return;}if(contractOpen){contractOpen=false;invalidate();return;}if(rivalOpen){rivalOpen=false;invalidate();return;}if(itemDetailKind>=0){itemDetailKind=-1;invalidate();return;}if(recipeDetail!=null){recipeDetail=null;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(setupOpen){setupOpen=false;invalidate();return;}if(profileOpen){profileOpen=false;invalidate();return;}if(formationOpen){formationOpen=false;invalidate();return;}if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(stashOpen){stashOpen=false;selectedStored=-1;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
+    void back(){if(lootOpen){lootOpen=false;invalidate();return;}if(talentOpen){talentOpen=false;invalidate();return;}if(scoutOpen){scoutOpen=false;scouted=null;invalidate();return;}if(contractOpen){contractOpen=false;invalidate();return;}if(rivalOpen){rivalOpen=false;invalidate();return;}if(itemDetailKind>=0){itemDetailKind=-1;invalidate();return;}if(recipeDetail!=null){recipeDetail=null;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(setupOpen){setupOpen=false;invalidate();return;}if(profileOpen){profileOpen=false;invalidate();return;}if(formationOpen){formationOpen=false;invalidate();return;}if(guideOpen){guideOpen=false;invalidate();return;}if(reportOpen){reportOpen=false;invalidate();return;}if(codexOpen){codexOpen=false;invalidate();return;}if(tutorial!=null){exitTutorial();return;}if(stashOpen){stashOpen=false;selectedStored=-1;invalidate();return;}if(recipesOpen){recipesOpen=false;invalidate();return;}if(menu){host.finish();return;}menu=true;suspend();invalidate();}
     void changed(){focus=-1;if(tutorial!=null){tutorial.sync();invalidate();return;}if(g!=null)host.completeRun(g);if(g!=null&&!host.store(g))host.notice("Nie udało się zapisać gry.");invalidate();}
     void startTutorial(){startTraining(false);}
     void startForgeTutorial(){startTraining(true);}
@@ -54,7 +54,9 @@ final class ArenaView extends View {
         text("Runda "+g.round+"/"+(g.mode==GameMode.ENDLESS?"∞":Run.MAX_ROUNDS)+" • "+g.difficulty.title,30,55,13,MUTED,false);
         coin(240,39);text(""+g.gold,258,45,22,GOLD,true);
         for(int i=0;i<5;i++)heart(337+i*31,39,i<g.hearts);
-        text("Wygrane "+g.wins+(g.mode==GameMode.ENDLESS?"":"/"+Run.WIN_TARGET),520,45,22,CREAM,true);
+        boolean hasLoot=g.phase==Run.Phase.SHOP&&!g.pendingLoot().isEmpty();
+        text((hasLoot?"W: ":"Wygrane ")+g.wins+(g.mode==GameMode.ENDLESS?"":"/"+Run.WIN_TARGET),520,45,hasLoot?18:22,CREAM,true);
+        if(hasLoot)button("Łup "+g.pendingLoot().size(),623,18,106,43,true,true,()->{lootIndex=0;lootOpen=true;focus=-1;invalidate();});
         if(g.phase==Run.Phase.SHOP){
             button(g.formation.title,735,18,110,43,true,false,()->{formationOpen=true;invalidate();});
             button(g.cols==Run.MAX_COLS?"4 sloty":"4. slot • "+(g.round<6?"r.6":"8 G"),851,18,112,43,g.canExpandTeam(),true,()->action(g.expandTeam()));
@@ -62,7 +64,7 @@ final class ArenaView extends View {
         button("MENU",969,18,101,43,true,false,()->{menu=true;suspend();invalidate();});
     }
     @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/1100f,getHeight()/650f);ox=(getWidth()-1100*scale)/2;oy=(getHeight()-650*scale)/2;c.drawColor(DARK);c.save();c.translate(ox,oy);c.scale(scale,scale);hits.clear();art.background(c);
-        if(setupOpen)setup();else if(profileOpen)profileScreen();else if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(formationOpen)formationMenu();if(rivalOpen)rivalPanel();if(contractOpen)contractPanel();if(talentOpen)talentPanel();if(scoutOpen)scoutPanel();if(itemDetailKind>=0)itemInfoPanel();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
+        if(setupOpen)setup();else if(profileOpen)profileScreen();else if(guideOpen)statusGuide();else if(reportOpen)report();else if(codexOpen)codex();else if(menu||g==null)main();else switch(g.phase){case PICK->pick();case SHOP->{shop();if(recipesOpen)recipeBook();if(formationOpen)formationMenu();if(rivalOpen)rivalPanel();if(contractOpen)contractPanel();if(talentOpen)talentPanel();if(lootOpen)lootPanel();if(scoutOpen)scoutPanel();if(itemDetailKind>=0)itemInfoPanel();if(tutorial!=null)guideShop();}case BATTLE->battle();case RESULT,WON,LOST->result();}
         if(focus>=0&&focus<hits.size()){RectF r=hits.get(focus).rect();outline(r.left,r.top,r.width(),r.height(),5,GOLD,4);}c.restore();
     }
     void main(){
@@ -175,7 +177,7 @@ final class ArenaView extends View {
         wrap("Ogień + mróz = szok termiczny (4 obrażenia, osłona chroni). Trucizna + krwawienie = infekcja (3 HP, omija osłonę). Kombinacja zużywa oba efekty.",60,530,963,16,DARK,2);
         wrap("Dzwon oczyszczenia usuwa jeden negatywny efekt co 3 akcje. Osłona, leczenie i regeneracja nadal działają podczas walki.",60,578,963,16,DARK,2);
     }
-    void resetSelection(){recipeHint=recipeDetail=null;itemDetailKind=-1;selectedUid=selectedUnit=dragUid=selectedOffer=selectedStored=dragOffer=dragStored=-1;stashOpen=false;offerRot=0;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;formationOpen=false;rivalOpen=false;contractOpen=false;talentOpen=false;scoutOpen=false;scouted=null;recipePage=0;alternatePage=false;}
+    void resetSelection(){recipeHint=recipeDetail=null;itemDetailKind=-1;selectedUid=selectedUnit=dragUid=selectedOffer=selectedStored=dragOffer=dragStored=-1;stashOpen=false;offerRot=0;dragged=false;craftIndex=0;recipesOpen=false;reportOpen=false;guideOpen=false;formationOpen=false;rivalOpen=false;contractOpen=false;talentOpen=false;lootOpen=false;lootIndex=0;scoutOpen=false;scouted=null;recipePage=0;alternatePage=false;}
     void resetAnimation(){battleCursor=0;frameStart=SystemClock.uptimeMillis();speed=1;}
     void pick(){
         header();panel(30,84,1040,70,0xec205748,0xff9fbda4);
@@ -266,7 +268,7 @@ final class ArenaView extends View {
             if(item==null){centered("+",x+122,y+49,36,0xff769e7d,true);centered("Wolne miejsce",x+122,y+80,16,DARK,false);
                 if(selectedUid>0)hit(x,y,245,118,()->stashSelected(slot));continue;}
             round(x+8,y+12,68,68,9,ArenaArt.color(item.def().kind()));art.item(c,item.kind(),x+10,y+14,64);
-            wrap(item.def().name(),x+87,y+24,145,16,DARK,2);text("Nieaktywny • "+rankLabel(item.copies()),x+87,y+63,12,DARK,false);
+            wrap(item.def().name(),x+87,y+24,145,16,DARK,2);text("Nieaktywny • "+(legendary(item.kind())?"LEGENDARNY":rankLabel(item.copies())),x+87,y+63,12,DARK,false);
             button("Umieść",x+8,y+80,113,32,true,true,()->{if(g.placeStoredAuto(slot)){choosePack(item.uid());changed();}else action(false);});
             button("Sprzedaj • "+Math.max(1,item.def().cost()*item.copies()/2)+" G",x+128,y+80,109,32,true,false,()->{if(g.sellStored(slot)){selectedStored=-1;changed();}});
             hit(x+6,y+5,232,72,()->chooseStored(slot));
@@ -307,7 +309,7 @@ final class ArenaView extends View {
         if(dragged&&dragOffer>=0&&g.offers[dragOffer]!=null&&g.offers[dragOffer].creature)art.creature(c,g.offers[dragOffer].kind,dragX,dragY,72,false,false);
 
         if(sel!=null){
-            int partner=g.mergePartner(sel.uid);wrap(sel.def().name()+" "+rankLabel(sel.copies)+" → "+laneOwner(sel.owner()),585,519,partner>=0&&option!=null?265:351,16,DARK,1);
+            int partner=g.mergePartner(sel.uid);wrap(sel.def().name()+" "+(legendary(sel.kind)?"★":rankLabel(sel.copies))+" → "+laneOwner(sel.owner()),585,519,partner>=0&&option!=null?265:351,16,DARK,1);
             if(partner>=0&&option!=null&&tutorial==null)button("Ulepsz",850,500,82,28,true,true,()->mergeUpgrade(partner,sel.uid));
             if(tutorial==null)button("Info",937,500,58,28,true,false,()->openItemInfo(sel.kind,sel.owner(),sel.copies));
             if(option!=null){text("Połącz z: "+g.byId(option.secondUid()).def().name()+"  →  "+option.recipe().name()+" • "+rankLabel(Math.max(sel.copies,g.byId(option.secondUid()).copies)),585,540,14,0xff386e42,true);
@@ -330,7 +332,7 @@ final class ArenaView extends View {
                 button("Kup do magazynu",740,568,160,43,g.gold>=g.offerPrice(o)&&g.freeStash()>=0,true,()->{if(g.buyToStash(selectedOffer,g.freeStash(),offerRot)){selectedOffer=-1;changed();host.notice("Kupiono do magazynu.");}else action(false);});
                 button(g.upgradeTarget(o.kind)>=0?"Ulepsz auto":"Kup auto",910,568,145,43,g.gold>=g.offerPrice(o),false,()->buyAuto(selectedOffer));}
         }else if(selectedStored>=0&&g.stored(selectedStored)!=null){
-            Run.Stored it=g.stored(selectedStored);wrap(it.def().name()+" "+rankLabel(it.copies())+" • MAGAZYN",585,519,410,17,DARK,1);button("Info",1001,500,65,28,true,false,()->openItemInfo(it.kind(),-1,it.copies()));wrap(itemInfo(it.def())+" • nieaktywny aż do umieszczenia.",585,542,478,13,DARK,2);
+            Run.Stored it=g.stored(selectedStored);wrap(it.def().name()+" "+(legendary(it.kind())?"★":rankLabel(it.copies()))+" • MAGAZYN",585,519,410,17,DARK,1);button("Info",1001,500,65,28,true,false,()->openItemInfo(it.kind(),-1,it.copies()));wrap(itemInfo(it.def())+" • nieaktywny aż do umieszczenia.",585,542,478,13,DARK,2);
             button("Obróć ↻",585,568,145,43,true,false,()->action(g.rotateStored(selectedStored)));
             int partner=g.mergePartner(it.uid());if(partner>=0)button("Ulepsz",740,568,160,43,true,true,()->mergeUpgrade(partner,it.uid()));else button("Umieść auto",740,568,160,43,true,true,()->{if(g.placeStoredAuto(selectedStored)){choosePack(it.uid());changed();}else action(false);});
             button("Sprzedaj",910,568,145,43,true,false,()->{if(g.sellStored(selectedStored)){selectedStored=-1;changed();}});
@@ -354,11 +356,11 @@ final class ArenaView extends View {
             if(px<left||py<BY||px>=left+g.cols*side||py>=BY+g.rows*side)continue;
             int color=ArenaArt.color(it.def().kind());if(ghost)color=(color&0x00ffffff)|0xaa000000;
             round(px+3,py+3,side-7,side-7,7,color);
-            outline(px+3,py+3,side-7,side-7,7,sel?GOLD:partner||readyItem?GREEN:craftOnly(it.kind)?0xffffd66b:0xfff3e7c7,sel||partner||readyItem?3:1.6f);}
+            outline(px+3,py+3,side-7,side-7,7,sel?GOLD:partner||readyItem?GREEN:legendary(it.kind)?0xffffc84b:craftOnly(it.kind)?0xffffd66b:0xfff3e7c7,sel||partner||readyItem||legendary(it.kind)?3:1.6f);}
         float inset=side*.08f,ix=left+(x+cells[0][0])*side+inset,iy=BY+(y+cells[0][1])*side+inset;
         if(ix>=left&&iy>=BY&&ix<left+g.cols*side&&iy<BY+g.rows*side){
             art.item(c,it.kind,ix,iy,side*.84f);
-            if(craftOnly(it.kind)){round(ix-3,iy-3,18,18,8,GOLD);text("✦",ix,iy+11,13,DARK,true);}
+            if(craftOnly(it.kind)||legendary(it.kind)){round(ix-3,iy-3,18,18,8,GOLD);text(legendary(it.kind)?"★":"✦",ix,iy+11,13,DARK,true);}
             if(g.specialBonus(it)){round(ix-3,iy-3,18,18,8,g.playerClass.color);text("✦",ix,iy+11,13,DARK,true);}
             if(g.synergy(it)>0){round(ix+side*.44f,iy-6,21,21,9,GREEN);text("+"+g.synergy(it),ix+side*.44f+3,iy+9,12,DARK,true);}
             if(it.copies>=2){round(ix,iy+side*.54f,28,18,6,it.rank()==3?0xffe6b357:0xffccdbea);text(it.rank()==3?"III":"II",ix+5,iy+side*.54f+13,11,DARK,true);}
@@ -380,7 +382,7 @@ final class ArenaView extends View {
     void openItemInfo(int kind,int owner,int copies){itemDetailKind=kind;detailOwner=owner;detailCopies=copies;focus=-1;invalidate();}
     void itemInfoPanel(){
         hits.clear();Item item=ITEMS.get(itemDetailKind);rectangle(0,0,1100,650,0xd017352b);panel(160,105,780,425,0xfff3e5c4,0xffb58746);
-        text(item.name()+" • "+rankLabel(detailCopies),184,145,25,DARK,true);button("Zamknij",798,119,118,43,true,false,()->{itemDetailKind=-1;invalidate();});
+        text(item.name()+" • "+(legendary(itemDetailKind)?"LEGENDARNY":rankLabel(detailCopies)),184,145,25,DARK,true);button("Zamknij",798,119,118,43,true,false,()->{itemDetailKind=-1;invalidate();});
         round(195,180,158,158,12,ArenaArt.color(item.kind()));art.item(c,itemDetailKind,202,187,144);
         text("STATYSTYKI",380,205,20,DARK,true);wrap(statLine(item,detailCopies),380,231,520,20,DARK,2);
         text("PASYWNE",380,290,20,DARK,true);wrap(itemInfo(item),380,316,520,16,DARK,3);
@@ -453,7 +455,11 @@ final class ArenaView extends View {
         for(int j=0;j<Math.min(3,ids.size());j++)art.creature(c,ids.get(j),350+j*200,283,150,false,false);
         centered("Frakcja: "+r.faction.title+" • formacja: "+r.formation.title,550,365,19,DARK,true);
         wrap(r.description+" Generuje drużynę i sprzęt według tego stylu, z legalnej puli rundy.",225,398,650,18,DARK,2);
-        centered("Nagroda za zwycięstwo: +2 G w następnej rundzie.",550,463,18,0xff347642,true);
+        Legendary relic=Legendary.forRival(r);
+        if(relic!=null&&!g.earnedLoot(relic)){
+            round(193,441,37,37,6,GOLD);art.item(c,relic.itemId,195,443,33);
+            text("Nagroda: +2 G i wybór łupu "+relic.title,240,464,17,0xff347642,true);
+        }else centered("Nagroda za zwycięstwo: +2 G w następnej rundzie.",550,463,18,0xff347642,true);
         button("Wróć do przygotowań",330,486,440,44,true,true,()->{rivalOpen=false;invalidate();});
     }
     void scoutPanel(){
@@ -486,6 +492,31 @@ final class ArenaView extends View {
         if(!scouted.talents().isEmpty()){
             wrap("Talenty rywala: "+scouted.talents().stream().map(t->t.title).collect(java.util.stream.Collectors.joining(" • ")),116,530,866,14,DARK,2);
         }else centered("Raport aktualny do walki • możesz przegrupować drużynę.",550,540,17,DARK,true);
+    }
+    void lootPanel(){
+        hits.clear();rectangle(0,0,1100,650,0xd017352b);panel(114,77,872,502,0xfff3e5c4,0xffb58746);
+        text("LEGENDARNE ŁUPY",140,116,29,DARK,true);
+        button("Zamknij",835,89,125,43,true,false,()->{lootOpen=false;focus=-1;invalidate();});
+        List<Legendary> loot=g.pendingLoot();if(loot.isEmpty()){centered("Wszystkie łupy odebrane.",550,320,26,DARK,true);return;}
+        lootIndex=Math.max(0,Math.min(loot.size()-1,lootIndex));Legendary l=loot.get(lootIndex);Item item=l.item();ActiveItem spec=ActiveItem.of(l.itemId,1);
+        text("★ "+l.title,390,182,28,0xff8c5f28,true);
+        text("Rywal: "+l.rival.title,393,211,17,DARK,false);
+        panel(145,166,208,210,0xffe6d9bb,0xffd49a37);art.item(c,l.itemId,151,172,196);
+        text("Rozmiar: "+item.shape().length+" pola",151,407,15,DARK,true);
+        for(int[] cell:item.shape()){float x=172+cell[0]*28,y=418+cell[1]*28;round(x,y,25,25,4,0xffe4bd70);outline(x,y,25,25,4,0xffb58746,1);}
+        wrap(statLine(item),392,249,555,20,DARK,2);
+        wrap(item.description(),392,287,555,16,DARK,3);
+        text("AKTYWACJA • "+spec.label(),392,361,18,0xff347642,true);
+        wrap(spec.description(),392,385,555,17,DARK,4);
+        centered(g.canClaimLoot(l)?"Odbierz relikt albo zamień go na złoto.":"Brak miejsca w plecaku i magazynie. Łup poczeka.",550,486,15,DARK,true);
+        button("‹",140,513,50,45,lootIndex>0,false,()->{lootIndex--;invalidate();});
+        centered((lootIndex+1)+"/"+loot.size(),222,541,17,DARK,true);
+        button("›",257,513,50,45,lootIndex+1<loot.size(),false,()->{lootIndex++;invalidate();});
+        button("Złoto +"+g.lootGold()+" G",322,513,220,45,g.lootGold()>0,false,()->{if(g.sellLoot(l)){changed();if(g.pendingLoot().isEmpty())lootOpen=false;}else action(false);});
+        button("ODBIERZ RELIKT",552,513,408,45,g.canClaimLoot(l),true,()->{if(g.claimLoot(l)){
+            int uid=g.nextUid-1;if(g.byId(uid)!=null){choosePack(uid);stashOpen=false;}else{stashOpen=true;chooseStored(g.storedSlotForUid(uid));}
+            changed();lootOpen=false;host.notice("Odebrano legendarny relikt.");
+        }else action(false);});
     }
     void talentPanel(){
         hits.clear();rectangle(0,0,1100,650,0xd017352b);panel(90,65,920,525,0xfff3e5c4,0xffb58746);
@@ -589,9 +620,13 @@ final class ArenaView extends View {
         centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+(g.mode==GameMode.ENDLESS?"":" / 10")+" • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
         wrap(g.phase==Run.Phase.RESULT?(g.rival()!=null&&g.lastOutcome>0?"Rywal pokonany! +2 G w następnej rundzie.":g.mode==GameMode.ENDLESS?"Bez końca • zagrożenie "+g.threat()+" • przygotuj następną rundę.":"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę."):(g.mode.title+" • "+g.score()+" pkt • "+(g.profileRecorded?"wynik zapisany":"wynik końcowy")),326,320,450,19,CREAM,2);
         if(g.battle!=null)button("RAPORT WALKI",326,355,448,42,true,false,()->{reportOpen=true;reportPage=0;gearPage=0;focus=-1;invalidate();});
+        if(g.phase==Run.Phase.RESULT&&g.currentLoot()!=null&&g.lastOutcome>0){
+            panel(250,510,600,60,0xf21d5547,GOLD);art.item(c,g.currentLoot().itemId,260,516,48);
+            centered("★ "+g.currentLoot().title+" • odbierz w następnej rundzie",573,547,18,GOLD,true);
+        }
         if(g.contract!=null)centered(g.phase==Run.Phase.RESULT?(g.contractReward()>0?"Kontrakt: +"+g.contractReward()+" G w następnej rundzie":"Kontrakt: stawka utracona"):"Kontrakt: wyprawa zakończona",550,486,15,g.contractReward()>0?GREEN:CREAM,true);
         if(tutorial!=null){button("ZAKOŃCZ TRENING",326,407,448,60,true,true,this::exitTutorial);return;}
-        button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();int before=g.talentPoints();if(g.nextRound()){changed();if(g.talentPoints()>before)host.notice("Nowy punkt talentu! Otwórz Talenty w panelu drużyny.");}else action(false);}else{menu=true;suspend();invalidate();}});
+        button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();int before=g.talentPoints();if(g.nextRound()){changed();if(!g.pendingLoot().isEmpty())host.notice("Legendarny łup czeka w przycisku Łup.");else if(g.talentPoints()>before)host.notice("Nowy punkt talentu! Otwórz Talenty w panelu drużyny.");}else action(false);}else{menu=true;suspend();invalidate();}});
     }
     void report(){
         if(g==null||g.battle==null){reportOpen=false;return;}
@@ -691,7 +726,7 @@ final class ArenaView extends View {
         float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;int k=e.getActionMasked();
         if(k==MotionEvent.ACTION_DOWN){
             requestFocus();downX=x;downY=y;clearDrag();
-            if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&!formationOpen&&!rivalOpen&&!contractOpen&&!talentOpen&&!scoutOpen&&itemDetailKind<0){
+            if(!menu&&g!=null&&g.phase==Run.Phase.SHOP&&!recipesOpen&&!formationOpen&&!rivalOpen&&!contractOpen&&!talentOpen&&!lootOpen&&!scoutOpen&&itemDetailKind<0){
                 if(inPack(x,y)){Run.Placed it=g.itemAt(cellX(x),cellY(y));if(it!=null&&tutorialDrag(it)){dragUid=it.uid;grabX=cellX(x)-it.x;grabY=cellY(y)-it.y;}}
                 else if(tutorial==null){int i=offerCard(x,y,true);if(i>=0){if(stashOpen&&g.stored(i)!=null)dragStored=i;else if(!stashOpen&&g.offers[i]!=null){dragOffer=i;dragRot=selectedOffer==i?offerRot:0;}}}
             }return true;

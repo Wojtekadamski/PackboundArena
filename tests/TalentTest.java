@@ -98,7 +98,7 @@ public final class TalentTest {
         Run r=pick(Talent.VITALITY);check(r.chooseTalent(Talent.VITALITY)&&r.buyScout(),"selected and scouted");
         Run enemy=r.scoutOpponent();check(r.startBattle(),"start talent battle");
         check(r.battle.maxHp()[0][0]==r.stats(0).hp()&&r.battle.maxHp()[1][0]==enemy.stats(0).hp(),"real combat stats match scout");
-        Run replay=reload(r);check(replay.battleRules==10&&replay.talents().equals(r.talents())&&replay.battle.outcome()==r.battle.outcome()&&replay.battle.frames().size()==r.battle.frames().size(),"talent replay");
+        Run replay=reload(r);check(replay.battleRules==Run.CURRENT_RULES&&replay.talents().equals(r.talents())&&replay.battle.outcome()==r.battle.outcome()&&replay.battle.frames().size()==r.battle.frames().size(),"talent replay");
         for(int i=0;i<r.battle.frames().size();i++){Frame f=r.battle.frames().get(i),g=replay.battle.frames().get(i);check(f.message().equals(g.message())&&Arrays.deepEquals(f.hp(),g.hp())&&f.tick()==g.tick(),"talent frame "+i);}
         int[] without=new int[4],with=new int[4];for(Difficulty d:Difficulty.values())for(int seed=1;seed<=12;seed++){if(sim(seed,d,false))without[d.ordinal()]++;if(sim(seed,d,true))with[d.ordinal()]++;}
         check(with[0]>with[3],"difficulty retained");check(Arrays.stream(with).sum()>=Arrays.stream(without).sum(),"talents reward strategy overall");
