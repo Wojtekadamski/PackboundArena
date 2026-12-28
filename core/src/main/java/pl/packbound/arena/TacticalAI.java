@@ -53,7 +53,7 @@ final class TacticalAI {
                         int score=2*prefer(r.team[owner].def(),item.kind())/5+2*r.synergy(probe)-4*owned-item.cost()+r.random(3);
                         // Avoid wasting cells in empty companion zones if a shorter placement exists.
                         for(int[] cell:probe.cells())if((x+cell[0])/2>=count)score-=2;
-                        if(rules>=5&&r.specialBonus(probe))score+=4;if(rules>=8&&rival!=null&&item.kind()==rival.gear)score+=5;
+                        if(rules>=5&&r.specialBonus(probe))score+=4;if(rules>=12){int affinity=Affinity.of(r.team[owner].kind).placementScore(r,owner,probe);score+=difficulty==Difficulty.EASY?affinity/2:affinity;}if(rules>=8&&rival!=null&&item.kind()==rival.gear)score+=5;
                         if(score>bestScore){bestScore=score;best=kind;bx=x;by=y;br=rot;}
                     }
                 }

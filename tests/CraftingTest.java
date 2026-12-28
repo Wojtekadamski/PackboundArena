@@ -38,7 +38,7 @@ public final class CraftingTest {
         int fullGold=full.gold,fullCount=full.pack.size();check(!full.craft(full.pack.get(0).uid,fullRune.uid)&&full.pack.size()==fullCount&&full.gold==fullGold,"no fit atomic");
         Run syn=start(1);Run.Placed tool=add(syn,5,1,0,0);check(syn.synergy(tool)==1&&syn.stats(0).cooldown()==3,"tool next to blade");
         Run.Placed shield=add(syn,1,1,1,0);check(syn.synergy(shield)==1&&syn.stats(0).armor()==4,"shield next to tool");
-        Run.Placed food=add(syn,2,1,2,0);check(syn.synergy(food)==1&&syn.stats(0).hp()==26,"food next to shield");
+        Run.Placed food=add(syn,2,1,2,0);check(syn.synergy(food)==1&&syn.stats(0,11).hp()==26,"food next to shield");
         invariant(syn);
         Run play=start(999);play.gold=20;Run.Placed fireRune=add(play,4,0,2,0);check(play.craft(play.pack.get(0).uid,fireRune.uid),"craft before battle");check(play.startBattle(),"start");
         check(play.battle.frames().stream().anyMatch(f->f.message().equals("Podpalenie"))||play.battle.outcome()!=0,"combat resolved");check(play.resolveBattle(),"resolve");

@@ -317,6 +317,22 @@ public final class SmokeInstrumentation extends Instrumentation {
             try{activity.getContentResolver().openFileDescriptor(android.net.Uri.parse("content://"+activity.getPackageName()+".apkupdate/run.pba"),"r");throw new AssertionError("Provider exposed private save");}catch(FileNotFoundException expected){}
             ApkUpdate.clear(activity);
             System.out.println("PACKBOUND_UPDATE_PASS");
+            // Equipment advisor recommends and applies legal moves/buys; inspect the actual set.
+            Run affinity=new Run(991);affinity.pick(0);affinity.gold=20;affinity.team[1]=new Run.Unit(1);
+            affinity.pack.add(new Run.Placed(affinity.nextUid++,2,2,2,0));affinity.pack.add(new Run.Placed(affinity.nextUid++,5,0,2,0));affinity.offers[2]=new Run.Offer(false,1);
+            int bladeUid=affinity.pack.get(0).uid;
+            runOnMainSync(()->{view.g=affinity;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(653,180);tap(965,514);tap(680,488);
+            if(!view.adviceOpen||view.advice.isEmpty()||view.advice.get(0).slot()!=1||!view.advice.get(0).paired())throw new AssertionError("Affinity advice");
+            screenshot("60-affinity-advice");tap(890,248);g=checkpoint(Run.Phase.SHOP,1);
+            if(g.byId(bladeUid).owner()!=1||!g.affinity(1).paired())throw new AssertionError("Advisor move applied");screenshot("61-affinity-set");
+            tap(280,180);tap(700,588);if(!view.affinityOpen)throw new AssertionError("Affinity detail");screenshot("62-affinity-detail");tap(875,126);
+            tap(77,450);tap(1033,514);tap(680,488);
+            if(!view.adviceOpen||view.advice.get(0).slot()!=0||!view.advice.get(0).paired())throw new AssertionError("Advisor purchase match");
+            screenshot("63-advisor-shop");int beforeAdvice=affinity.gold;tap(890,248);g=checkpoint(Run.Phase.SHOP,1);
+            if(g.offers[2]!=null||g.gold!=beforeAdvice-3||!g.affinity(0).paired())throw new AssertionError("Advisor purchase applied");
+            screenshot("64-advisor-purchase");tap(1020,39);tap(275,376);g=checkpoint(Run.Phase.SHOP,1);
+            if(!g.affinity(0).paired()||!g.affinity(1).paired())throw new AssertionError("Set persisted");
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }

@@ -66,22 +66,22 @@ public final class TalentTest {
         Run locked=team(2,31);Talent available=locked.talentChoices().get(0);locked.startBattle();check(!locked.chooseTalent(available),"cannot choose during combat");
         for(Talent talent:Talent.values()){
             Run r=pick(talent);Run.Placed blade=r.pack.get(0),shield=put(r,1,0,2,0,1),food=put(r,2,1,0,0,1),herb=put(r,3,1,1,0,1),rune=put(r,4,0,3,0,1),tool=put(r,5,1,3,0,1),forged=put(r,18,2,0,0,1);
-            Run.Stats first=r.stats(0),second=r.stats(1);ActiveItem[] before={r.activeSpec(blade),r.activeSpec(shield),r.activeSpec(food),r.activeSpec(herb),r.activeSpec(rune),r.activeSpec(tool),r.activeSpec(forged)};
+            Run.Stats first=r.stats(0,11),second=r.stats(1,11);ActiveItem[] before={r.activeSpec(blade,11),r.activeSpec(shield,11),r.activeSpec(food,11),r.activeSpec(herb,11),r.activeSpec(rune,11),r.activeSpec(tool,11),r.activeSpec(forged,11)};
             check(r.chooseTalent(talent),"chosen "+talent);
-            Run.Stats x=r.stats(0),y=r.stats(1);
+            Run.Stats x=r.stats(0,11),y=r.stats(1,11);
             switch(talent){
                 case SHARPNESS->check(x.attack()==first.attack()+1&&y.attack()==second.attack()+1,"weapon owners");
                 case FLANKER->check(x.attack()==first.attack()&&y.attack()==second.attack()+1,"back line");
-                case RUNES->check(r.activeSpec(rune).power()==before[4].power()+1,"rune pulse");
+                case RUNES->check(r.activeSpec(rune,11).power()==before[4].power()+1,"rune pulse");
                 case FORTRESS->check(x.hp()==first.hp()+2&&x.armor()==first.armor()+1&&y.hp()==second.hp(),"front");
                 case VITALITY->check(x.hp()==first.hp()+2&&y.hp()==second.hp()+2,"all HP");
-                case FORTIFY->check(x.guard()==first.guard()+2&&r.activeSpec(shield).power()==before[1].power()+1,"shield");
-                case MEDIC->check(r.activeSpec(food).power()==before[2].power()+2&&r.activeSpec(herb).power()==before[3].power()+2,"healing");
+                case FORTIFY->check(x.guard()==first.guard()+2&&r.activeSpec(shield,11).power()==before[1].power()+1,"shield");
+                case MEDIC->check(r.activeSpec(food,11).power()==before[2].power()+2&&r.activeSpec(herb,11).power()==before[3].power()+2,"healing");
                 case RENEWAL->check(x.regeneration()==first.regeneration()+1,"regen");
                 case ELIXIR->check(x.hp()==first.hp()+3&&y.hp()==second.hp(),"herb HP");
-                case ENGINEER->check(r.activeSpec(tool).power()==before[5].power()+1&&r.activeSpec(tool).cooldown()==before[5].cooldown()-1,"tool");
-                case ARTISAN->check(r.activeSpec(forged).power()==before[6].power()+1&&r.activeSpec(blade).power()==before[0].power(),"crafted only");
-                case LINK->{check(r.activeSpec(blade).cooldown()==before[0].cooldown()-1,"adjacency timer");check(r.move(blade.uid,0,3,0)==false,"can't overlap");}
+                case ENGINEER->check(r.activeSpec(tool,11).power()==before[5].power()+1&&r.activeSpec(tool,11).cooldown()==before[5].cooldown()-1,"tool");
+                case ARTISAN->check(r.activeSpec(forged,11).power()==before[6].power()+1&&r.activeSpec(blade,11).power()==before[0].power(),"crafted only");
+                case LINK->{check(r.activeSpec(blade,11).cooldown()==before[0].cooldown()-1,"adjacency timer");check(r.move(blade.uid,0,3,0)==false,"can't overlap");}
             }
             check(r.stats(0,9).equals(first)&&r.activeSpec(blade,9).equals(before[0]),"legacy unaffected "+talent);
             r=reload(r);check(r.hasTalent(talent),"persist "+talent);

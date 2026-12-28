@@ -4,7 +4,7 @@ import java.util.*;
 import static pl.packbound.arena.Catalog.*;
 
 public final class Run {
-    public static final int CURRENT_RULES=11;
+    public static final int CURRENT_RULES=12;
     public static final int COLS=6,MAX_COLS=8,ROWS=5,MAX_ROWS=7,LEGACY_SLOTS=3,SLOTS=4,OFFERS=4,STASH_SLOTS=4,MAX_ROUNDS=16,WIN_TARGET=10;
     public enum Phase { PICK, SHOP, BATTLE, RESULT, WON, LOST }
     public static final class Unit {
@@ -98,9 +98,10 @@ public final class Run {
     boolean hasGear(int slot,Kind kind){
         for(Placed p:pack)if(p.owner()==slot&&p.def().kind()==kind)return true;return false;
     }
+    public Affinity.Match affinity(int slot){return slot<0||slot>=activeSlots()||team[slot]==null?null:Affinity.of(team[slot].kind).match(this,slot);}
     public ActiveItem activeSpec(Placed p){return activeSpec(p,CURRENT_RULES);}
     ActiveItem activeSpec(Placed p,int rules){
-        ActiveItem base=ActiveItem.of(p.kind,p.copies);if(rules<10||talents.isEmpty())return base;
+        ActiveItem base=ActiveItem.of(p.kind,p.copies);if(rules<10)return base;
         int power=base.power(),cooldown=base.cooldown();Kind kind=base.kind();
         if(hasTalent(Talent.RUNES)&&kind==Kind.ARCANE)power++;
         if(hasTalent(Talent.FORTIFY)&&kind==Kind.SHIELD)power++;
@@ -108,6 +109,7 @@ public final class Run {
         if(hasTalent(Talent.ENGINEER)&&kind==Kind.TOOL){power++;cooldown--;}
         if(hasTalent(Talent.ARTISAN)&&kind!=Kind.TOOL&&craftOnly(p.kind))power++;
         if(hasTalent(Talent.LINK)&&team[p.owner()]!=null)for(Placed other:pack)if(other.uid!=p.uid&&team[other.owner()]!=null&&adjacent(p,other)){cooldown--;break;}
+        if(rules>=12){Affinity.Match match=affinity(p.owner());if(match!=null&&match.paired()&&match.primaryUid()==p.uid){power+=match.affinity().power;cooldown-=match.affinity().cooldown;}}
         return new ActiveItem(kind,power,Math.max(4,cooldown),base.charges(),base.legendaryId());
     }
     public List<Contract> contracts(){return Contract.offers(this);}
@@ -227,8 +229,40 @@ public final class Run {
             if(hasTalent(Talent.RENEWAL)&&(hasGear(slot,Kind.HERB)||hasGear(slot,Kind.FOOD)))regen++;
             if(hasTalent(Talent.ELIXIR)&&hasGear(slot,Kind.HERB))hp+=3;
         }
+        if(rules>=12){Affinity.Match match=affinity(slot);if(match!=null&&match.active()){Affinity a=match.affinity();hp+=a.hp;atk+=a.attack;armor+=a.armor;guard+=a.guard;regen+=a.regen;}}
         if(rules>=8&&modifier==ChallengeModifier.FACTION_SPOTLIGHT&&u.faction()==modifier.faction(day))hp+=3;
         return new Stats(hp,atk,Math.min(12,armor),Math.max(2,cd),syn,Math.min(18,guard),Math.min(6,regen),Math.min(4,burn),Math.min(2,frost));
+    }
+    public record GearAdvice(int slot,int x,int y,int rot,int score,boolean primary,boolean secondary,boolean paired,Stats gain,ActiveItem active){
+        public boolean fits(){return x>=0;}
+    }
+    private static Stats difference(Stats after,Stats before){
+        return new Stats(after.hp()-before.hp(),after.attack()-before.attack(),after.armor()-before.armor(),after.cooldown()-before.cooldown(),
+            after.synergy()-before.synergy(),after.guard()-before.guard(),after.regeneration()-before.regeneration(),after.burn()-before.burn(),after.frost()-before.frost());
+    }
+    /** Read-only preview: isolate the candidate board; never spend gold, touch RNG or mutate live gear. */
+    public List<GearAdvice> adviseGear(int kind,int copies,int ignoreUid){
+        if(phase!=Phase.SHOP||kind<0||kind>=ITEMS.size()||copies<1||copies>4)return List.of();
+        Run model=new Run(rng);model.phase=Phase.SHOP;model.playerClass=playerClass;model.formation=formation;model.modifier=modifier;model.day=day;model.mode=mode;model.rows=rows;model.cols=cols;model.round=round;
+        System.arraycopy(team,0,model.team,0,SLOTS);model.talents.addAll(talents);
+        for(Placed p:pack)if(p.uid!=ignoreUid)model.pack.add(p);
+        int uid=ignoreUid>0?ignoreUid:nextUid;ArrayList<GearAdvice> list=new ArrayList<>();
+        for(int slot=0;slot<activeSlots();slot++)if(team[slot]!=null){
+            Affinity a=Affinity.of(team[slot].kind);boolean primary=ITEMS.get(kind).kind()==a.primary,secondary=ITEMS.get(kind).kind()==a.secondary;
+            Stats before=model.stats(slot);GearAdvice best=null;
+            for(int rot=0;rot<4;rot++)for(int x=slot*2;x<slot*2+2;x++)for(int y=0;y<rows;y++){
+                if(!model.canPlace(kind,x,y,rot,-1))continue;
+                Placed probe=new Placed(uid,kind,x,y,rot,copies);model.pack.add(probe);
+                Stats gain=difference(model.stats(slot),before);Affinity.Match match=model.affinity(slot);
+                boolean pair=match!=null&&match.paired()&&match.contains(uid);
+                ActiveItem active=model.activeSpec(probe);
+                int score=gain.hp()+3*gain.attack()+4*gain.armor()-4*gain.cooldown()+gain.guard()+3*gain.regeneration()+gain.burn()+gain.frost()+2*gain.synergy()+(primary?12:secondary?5:0)+(pair?35:0);
+                if(best==null||score>best.score())best=new GearAdvice(slot,x,y,rot,score,primary,secondary,pair,gain,active);
+                model.pack.remove(model.pack.size()-1);
+            }
+            list.add(best==null?new GearAdvice(slot,-1,-1,0,Integer.MIN_VALUE,primary,secondary,false,new Stats(0,0,0,0,0,0,0,0,0),null):best);
+        }
+        list.sort(Comparator.comparingInt(GearAdvice::score).reversed().thenComparingInt(GearAdvice::slot));return List.copyOf(list);
     }
     public int expansionCost(){return rows==ROWS?6:9;}
     public int expansionRound(){return rows==ROWS?2:5;}
