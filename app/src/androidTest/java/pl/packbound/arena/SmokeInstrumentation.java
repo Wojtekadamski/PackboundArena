@@ -276,7 +276,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             screenshot("53-legendary-in-pack");tap(965,514);if(view.itemDetailKind!=48)throw new AssertionError("Relic item details");screenshot("54-legendary-info");tap(850,140);
             tap(1020,39);tap(275,376);g=checkpoint(Run.Phase.SHOP,5);if(!g.hasPackKind(48)||!g.pendingLoot().isEmpty())throw new AssertionError("Relic resume");
             // Guided equipment practice uses actual touch input and restores previous campaign byte-for-byte.
-            byte[] campaign=RunSave.encode(activity.load());tap(820,587);
+            byte[] equipmentCampaign=RunSave.encode(activity.load());tap(820,587);
             if(view.tutorial==null||!view.tutorial.equipmentOnly||view.tutorial.step!=Tutorial.Step.GEAR_MOVE)throw new AssertionError("Equipment tutorial starts");
             screenshot("55-equipment-ownership");drag(653,180,793,180);
             if(view.tutorial.step!=Tutorial.Step.GEAR_ROTATE||view.tutorial.blade().owner()!=1)throw new AssertionError("Equipment owner move");
@@ -288,7 +288,7 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(view.tutorial.step!=Tutorial.Step.GEAR_REPORT)throw new AssertionError("Equipment report step");
             tap(550,435);if(!view.reportOpen||view.reportPage!=-1||view.tutorial.step!=Tutorial.Step.GEAR_FINISH)throw new AssertionError("Equipment report training");
             screenshot("59-equipment-tutorial-report");tap(990,62);tap(550,435);
-            if(view.tutorial!=null||view.g.phase!=Run.Phase.SHOP||!java.util.Arrays.equals(campaign,RunSave.encode(activity.load())))throw new AssertionError("Equipment tutorial preserves save");
+            if(view.tutorial!=null||view.g.phase!=Run.Phase.SHOP||!java.util.Arrays.equals(equipmentCampaign,RunSave.encode(activity.load())))throw new AssertionError("Equipment tutorial preserves save");
             // Update parser, actual self APK verification, and grant-only installer provider.
             String digest="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
             org.json.JSONArray releaseList=new org.json.JSONArray();
