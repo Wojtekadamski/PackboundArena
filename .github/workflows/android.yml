@@ -115,11 +115,14 @@ jobs:
         with:
           name: PackboundArena-gameplay
           path: gameplay
-      - name: Publish corrected gameplay (keep APK and original asset)
+      - name: Publish versioned gameplay (keep APK and earlier assets)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mv gameplay/PackboundGameplay.mp4 gameplay/PackboundGameplay-clean.mp4
-          gh release upload v0.8.0-alpha-build8 gameplay/PackboundGameplay-clean.mp4
+          version=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle | head -1)
+          code=$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' app/build.gradle | head -1)
+          tag="v${version}-build${code}"
+          mv gameplay/PackboundGameplay.mp4 "gameplay/PackboundGameplay-build${code}.mp4"
+          gh release upload "$tag" "gameplay/PackboundGameplay-build${code}.mp4"
 
