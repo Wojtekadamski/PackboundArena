@@ -14,7 +14,7 @@ final class ArenaView extends View {
     boolean dragged,recipesOpen,codexOpen,reportOpen,guideOpen,formationOpen,setupOpen,profileOpen,alternatePage,stashOpen,rivalOpen,contractOpen,scoutOpen;Run scouted;
     int selectedOffer=-1,selectedStored=-1,offerRot,dragOffer=-1,dragStored=-1,dragRot;
     static final RectF STASH_TARGET=new RectF(323,257,544,286);
-    GameMode selectedMode=GameMode.STANDARD,rankMode=GameMode.STANDARD;Difficulty selectedDifficulty=Difficulty.NORMAL,rankDifficulty=Difficulty.NORMAL;int profileTab;int codexPage,codexSheet,reportPage,recipePage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
+    GameMode selectedMode=GameMode.STANDARD,rankMode=GameMode.STANDARD;Difficulty selectedDifficulty=Difficulty.NORMAL,rankDifficulty=Difficulty.NORMAL;int profileTab;int codexPage,codexSheet,reportPage,recipePage,gearPage;float downX,downY,dragX,dragY,scale=1,ox,oy;long frameStart;Canvas c;
     record Hit(RectF rect,Runnable action){}
     ArenaView(MainActivity host){super(host);this.host=host;art=new ArenaArt(host);setFocusable(true);setFocusableInTouchMode(true);setContentDescription("Packbound Arena");}
     void suspend(){if(g!=null&&tutorial==null)host.store(g);}
@@ -381,9 +381,10 @@ final class ArenaView extends View {
         text(item.name()+" • "+rankLabel(detailCopies),184,145,25,DARK,true);button("Zamknij",798,119,118,43,true,false,()->{itemDetailKind=-1;invalidate();});
         round(195,180,158,158,12,ArenaArt.color(item.kind()));art.item(c,itemDetailKind,202,187,144);
         text("STATYSTYKI",380,205,20,DARK,true);wrap(statLine(item,detailCopies),380,231,520,20,DARK,2);
-        text("W WALCE",380,290,20,DARK,true);wrap(itemInfo(item),380,316,520,18,DARK,4);
+        text("PASYWNE",380,290,20,DARK,true);wrap(itemInfo(item),380,316,520,16,DARK,3);
+        ActiveItem active=ActiveItem.of(itemDetailKind,detailCopies);text("AKTYWACJA • "+active.label(),184,366,18,0xff347642,true);wrap(active.description(),184,388,707,14,DARK,3);
         String owner=detailOwner<0?"Premia działa dopiero po umieszczeniu w plecaku.":laneOwner(detailOwner)+(g.team[detailOwner]==null?" • Przedmiot nieaktywny, brak towarzysza.":" • Ten towarzysz otrzymuje bonus.");
-        wrap(owner,184,413,707,19,DARK,2);
+        wrap(owner,184,445,707,14,DARK,1);
         button("Wróć",360,467,380,43,true,true,()->{itemDetailKind=-1;invalidate();});
     }
     String laneOwner(int lane){Run.Unit u=g.team[lane];return "Strefa "+(lane+1)+" • "+(u==null?"wolna":u.def().name());}
@@ -519,13 +520,18 @@ final class ArenaView extends View {
     boolean fourFighters(){return g.battle.kinds()[0].length>3&&(g.battle.kinds()[0][3]>=0||g.battle.kinds()[1][3]>=0);}
     float fighterX(int side,int slot){int delta=fourFighters()?110:150;return side==0?433-slot*delta:667+slot*delta;}
     void drawFight(BattleEngine.Frame fr,boolean anim){
-        header();panel(20,82,1060,46,0xd91b5144,0xffb6cfae);centered((g.rival()!=null?"★ "+g.rival().title+" • ":"")+fr.message(),550,112,22,CREAM,true);
+        header();panel(20,82,1060,46,0xd91b5144,0xffb6cfae);centered((g.rival()!=null?"★ "+g.rival().title+" • ":"")+fr.message(),550,112,fr.itemKind()>=0?19:22,CREAM,true);
+        if(fr.itemKind()>=0){round(33,88,36,36,5,ArenaArt.color(ITEMS.get(fr.itemKind()).kind()));art.item(c,fr.itemKind(),35,90,32);}
+        if(anim){centered("Tyk "+fr.tick()+(fr.itemKind()>=0?" • AKTYWACJA • "+(fr.itemChargesLeft()==0?"zużyty w tej walce":"odnowienie "+fr.itemCooldown()+" tyk."+(fr.itemChargesLeft()>0?" • użycia "+fr.itemChargesLeft():"")):""),550,151,15,CREAM,true);}
         for(int side=0;side<2;side++)for(int i=0;i<g.battle.kinds()[side].length;i++){int id=g.battle.kinds()[side][i];if(id<0)continue;int hp=fr.hp()[side][i],max=g.battle.maxHp()[side][i];float x=fighterX(side,i),y=323;float sprite=fourFighters()?110:168,w=sprite*.79f;
-            if(anim&&fr.side()==side&&fr.actor()==i&&hp>0){float t=Math.min(1,(SystemClock.uptimeMillis()-frameStart)/(float)Math.max(1,210/speed));x+=(side==0?1:-1)*34*(float)Math.sin(t*Math.PI);}
+            if(anim&&fr.side()==side&&fr.actor()==i&&hp>0&&fr.itemKind()<0){float t=Math.min(1,(SystemClock.uptimeMillis()-frameStart)/(float)Math.max(1,210/speed));x+=(side==0?1:-1)*34*(float)Math.sin(t*Math.PI);}
             p.setColor(0x80243624);c.drawOval(x-w/2,402,x+w/2,424,p);
             if(fr.shields()[side][i]>0){p.setColor(0x709ad8f8);c.drawCircle(x,y,sprite*.46f,p);outline(x-sprite*.46f,y-sprite*.46f,sprite*.92f,sprite*.92f,sprite*.46f,0xff93d4fa,3);}
             if(g.battle.ranks()[side][i]>1){int rank=g.battle.ranks()[side][i];outline(x-sprite/2,y-sprite/2,sprite,sprite,sprite/2,rank==3?GOLD:0xffa7d6fa,3);}
             art.creature(c,id,x,y,sprite,side==1,hp<=0);
+            if(anim&&fr.itemKind()>=0&&fr.side()==side&&fr.actor()==i){
+                round(x-22,252,44,44,7,0xfff0d47a);outline(x-22,252,44,44,7,0xffffe29a,3);art.item(c,fr.itemKind(),x-20,254,40);
+            }
             round(x-w/2,428,w,71,8,0xe71a473a);centered(CREATURES.get(id).name()+" ★"+g.battle.ranks()[side][i],x,448,sprite<150?10:15,CREAM,true);
             bar(x-w/2+5,455,w-10,12,hp,max,hp>0?GREEN:RED);centered(hp+" / "+max+" HP",x,485,14,CREAM,true);
             int mask=fr.effects()[side][i],nEffects=Integer.bitCount(mask),index=0;
@@ -551,7 +557,7 @@ final class ArenaView extends View {
         String title=g.phase==Run.Phase.WON?"MISTRZ ARENY!":g.phase==Run.Phase.LOST?"KONIEC WYPRAWY":g.lastOutcome>0?"ZWYCIĘSTWO!":g.lastOutcome<0?"PORAŻKA":"REMIS";
         centered(title,550,231,34,g.lastOutcome>0?GOLD:CREAM,true);centered("Wygrane "+g.wins+(g.mode==GameMode.ENDLESS?"":" / 10")+" • Życia "+g.hearts+" • Runda "+g.round,550,278,20,CREAM,true);
         wrap(g.phase==Run.Phase.RESULT?(g.rival()!=null&&g.lastOutcome>0?"Rywal pokonany! +2 G w następnej rundzie.":g.mode==GameMode.ENDLESS?"Bez końca • zagrożenie "+g.threat()+" • przygotuj następną rundę.":"Przegrupuj towarzyszy, kup wyposażenie i przygotuj następną rundę."):(g.mode.title+" • "+g.score()+" pkt • "+(g.profileRecorded?"wynik zapisany":"wynik końcowy")),326,320,450,19,CREAM,2);
-        if(g.battle!=null)button("RAPORT WALKI",326,355,448,42,true,false,()->{reportOpen=true;reportPage=0;focus=-1;invalidate();});
+        if(g.battle!=null)button("RAPORT WALKI",326,355,448,42,true,false,()->{reportOpen=true;reportPage=0;gearPage=0;focus=-1;invalidate();});
         if(g.contract!=null)centered(g.phase==Run.Phase.RESULT?(g.contractReward()>0?"Kontrakt: +"+g.contractReward()+" G w następnej rundzie":"Kontrakt: stawka utracona"):"Kontrakt: wyprawa zakończona",550,486,15,g.contractReward()>0?GREEN:CREAM,true);
         if(tutorial!=null){button("ZAKOŃCZ TRENING",326,407,448,60,true,true,this::exitTutorial);return;}
         button(g.phase==Run.Phase.RESULT?"NASTĘPNA RUNDA":"MENU GŁÓWNE",326,407,448,60,true,true,()->{if(g.phase==Run.Phase.RESULT){resetSelection();action(g.nextRound());}else{menu=true;suspend();invalidate();}});
@@ -561,6 +567,7 @@ final class ArenaView extends View {
         BattleReport result=BattleReport.of(g.battle);
         rectangle(0,0,1100,650,0xe015392e);panel(24,22,1052,608,0xfff0e2bf,0xffac854c);
         text("RAPORT WALKI • "+result.ticks+" tyknięć",45,64,28,DARK,true);
+        button("Ekwipunek",628,40,162,43,true,reportPage==-1,()->{reportPage=-1;gearPage=0;focus=-1;invalidate();});
         button("Efekty",800,40,120,43,true,false,()->{guideOpen=true;invalidate();});
         button("Zamknij",930,40,120,43,true,false,()->{reportOpen=false;invalidate();});
         int perPage=11,pages=(result.log.size()+perPage-1)/perPage;
@@ -575,10 +582,12 @@ final class ArenaView extends View {
                     panel(x,y,494,78,0xffe6ebd0,0xff9aa778);art.creature(c,id,x+42,y+39,69,side==1,false);
                     text(CREATURES.get(id).name()+" ★"+g.battle.ranks()[side][i],x+87,y+21,18,DARK,true);
                     text("DMG "+stats.damage()+" • OTRZ. "+stats.received()+" • LECZ. "+stats.healing()+" • BLOK "+stats.blocked(),x+87,y+43,15,DARK,false);
-                    text("Efekty "+stats.effects()+" • Kombinacje "+stats.combos(),x+87,y+65,15,0xff437744,true);
+                    text("Efekty "+stats.effects()+" • Kombo "+stats.combos()+" • Przedmioty "+result.itemUses[side][i],x+87,y+65,14,0xff437744,true);
                 }
             }
             text("DMG: utracone HP wroga • BLOK: obrażenia przejęte przez osłonę (od 0.4).",45,528,15,DARK,false);
+        }else if(reportPage==-1){
+            gearReport(result);return;
         }else{
             int from=(reportPage-1)*perPage,to=Math.min(result.log.size(),from+perPage);
             text("TYK",48,112,15,DARK,true);text("ZDARZENIE",112,112,15,DARK,true);text("HP / OSŁONA",850,112,15,DARK,true);
@@ -586,7 +595,8 @@ final class ArenaView extends View {
                 round(43,y,1000,31,5,j%2==0?0xffe7e9d1:0xffeee0c1);
                 int color=fr.event()==BattleEngine.Event.COMBO?0xff9b5427:fr.side()==0?0xff347642:fr.side()==1?0xff9a5037:DARK;
                 text(""+fr.tick(),48,y+21,15,DARK,true);
-                text(fr.message(),112,y+21,17,color,true);
+                if(fr.itemKind()>=0){art.item(c,fr.itemKind(),112,y+2,27);wrap(fr.message(),145,y+21,690,14,color,1);}
+                else text(fr.message(),112,y+21,17,color,true);
                 if(fr.damage()!=0||fr.blocked()>0)text((fr.damage()<0?"+":fr.damage()>0?"−":"")+Math.abs(fr.damage())+" HP • "+fr.blocked()+" BLOK",849,y+21,15,DARK,true);
             }
         }
@@ -595,6 +605,23 @@ final class ArenaView extends View {
         centered(reportPage==0?"Statystyki stw.":"Dziennik "+reportPage+"/"+pages,550,585,20,DARK,true);
         button("›",720,555,100,50,reportPage>0&&reportPage<pages,false,()->{reportPage++;invalidate();});
         button("Dziennik",835,555,207,50,reportPage==0,reportPage>0,()->{reportPage=1;invalidate();});
+    }
+    void gearReport(BattleReport result){
+        int pages=Math.max(1,(result.gear.size()+9)/10);gearPage=Math.min(gearPage,pages-1);
+        text("AKTYWACJE PRZEDMIOTÓW • rzeczywiste efekty",45,108,20,DARK,true);
+        if(result.gear.isEmpty())centered("Brak aktywacji przedmiotów w tym starciu.",550,320,22,DARK,true);
+        for(int index=gearPage*10;index<Math.min(result.gear.size(),(gearPage+1)*10);index++){
+            BattleReport.GearTotals a=result.gear.get(index);float y=122+(index%10)*41;
+            panel(43,y,1000,37,a.side()==0?0xffdbead1:0xffebd8c6,0xffa88953);
+            art.item(c,a.kind(),50,y+2,33);text(a.side()==0?"TY":"AI",93,y+25,14,DARK,true);
+            text(ITEMS.get(a.kind()).name(),143,y+25,17,DARK,true);
+            text("Aktywacje "+a.activations()+"   DMG "+a.damage()+"   Lecz. "+a.healing()+"   Osłona +"+a.shield()+"   Zbita "+a.blocked(),476,y+25,15,DARK,false);
+        }
+        button("Podsumowanie",45,555,220,50,true,false,()->{reportPage=0;invalidate();});
+        button("‹",280,555,100,50,gearPage>0,false,()->{gearPage--;invalidate();});
+        centered("Ekwipunek "+(gearPage+1)+"/"+pages,550,585,20,DARK,true);
+        button("›",720,555,100,50,gearPage+1<pages,false,()->{gearPage++;invalidate();});
+        button("Dziennik",835,555,207,50,true,false,()->{reportPage=1;invalidate();});
     }
     boolean tutorialDrag(Run.Placed item){return tutorial==null||tutorial.step==Tutorial.Step.MOVE_RUNE&&item.kind==4;}
     void highlight(float x,float y,float w,float h){outline(x,y,w,h,7,GOLD,5);}

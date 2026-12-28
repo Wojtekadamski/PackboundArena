@@ -17,7 +17,7 @@ final class TacticalBattle {
         final EnumMap<Status,Effect> effects=new EnumMap<>(Status.class);
         final EnumSet<Status> resistance=EnumSet.noneOf(Status.class);
         boolean bleed,stun,ice,cleanse,venom;
-        int hp,shield,next,actions,lastCounter=-3,stunImmuneUntil;
+        int hp,shield,next,actions,lastCounter=-3,stunImmuneUntil,lastHurt=-1;
         Fighter(Run r,int side,int slot,int rules){Run.Unit u=r.team[slot];Run.Stats st=r.stats(slot,rules);
             this.side=side;this.slot=slot;kind=u.kind;rank=u.rank();int threat=rules>=6&&side==1?r.threat():0;max=hp=st.hp()+3*threat;attack=st.attack()+threat;armor=st.armor();cd=st.cooldown();
             regen=st.regeneration();burn=st.burn();frost=st.frost();ability=u.def().ability();faction=u.faction();
@@ -40,12 +40,28 @@ final class TacticalBattle {
         boolean has(Status s,int tick){Effect e=effects.get(s);return e!=null&&tick<e.until;}
         String name(){return CREATURES.get(kind).name();}
     }
+    private static final class Gear {
+        final Fighter owner;final Run.Placed item;final ActiveItem spec;
+        final ArrayList<Gear> neighbors=new ArrayList<>();
+        int next,uses,lastUsed=-1;
+        Gear(Fighter owner,Run.Placed item){this.owner=owner;this.item=item;spec=ActiveItem.of(item.kind,item.copies);next=spec.firstReady();}
+        boolean available(){return owner.alive()&&(spec.charges()==0||uses<spec.charges());}
+        String name(){return item.def().name();}
+    }
     private final Fighter[][] f;private final int slots;
+    private final ArrayList<Gear> gear=new ArrayList<>();private final boolean activeGear;
     private final ArrayList<Frame> frames=new ArrayList<>();
     private int tick;
     private TacticalBattle(Run a,Run b,int rules){
-        slots=rules>=5?Run.SLOTS:Run.LEGACY_SLOTS;f=new Fighter[2][slots];
+        activeGear=rules>=9;slots=rules>=5?Run.SLOTS:Run.LEGACY_SLOTS;f=new Fighter[2][slots];
         Run[] runs={a,b};for(int side=0;side<2;side++)for(int slot=0;slot<slots;slot++)if(runs[side].team[slot]!=null)f[side][slot]=new Fighter(runs[side],side,slot,rules);
+        if(activeGear)for(int side=0;side<2;side++){
+            ArrayList<Gear> equipped=new ArrayList<>();
+            for(Run.Placed it:runs[side].pack){int owner=it.owner();if(owner<slots&&f[side][owner]!=null)equipped.add(new Gear(f[side][owner],it));}
+            equipped.sort(Comparator.comparingInt(g->g.item.uid));
+            for(Gear g:equipped)for(Gear other:equipped)if(g!=other&&runs[side].adjacent(g.item,other.item))g.neighbors.add(other);
+            gear.addAll(equipped);
+        }
     }
     static Result fight(Run a,Run b,long seed,int rules){return new TacticalBattle(a,b,rules).simulate(seed);}
     private Fighter first(int side){for(Fighter x:f[side])if(x!=null&&x.alive())return x;return null;}
@@ -65,6 +81,9 @@ final class TacticalBattle {
     private void emit(Fighter actor,Fighter target,String message,int damage,int blocked,Event event){
         frames.add(new Frame(tick,actor==null?-1:actor.side,actor==null?-1:actor.slot,target==null?-1:target.side,target==null?-1:target.slot,message,damage,snap(0),snap(1),snap(2),blocked,event));
     }
+    private void emitGear(Gear g,Fighter target,String message,int damage,int blocked){
+        frames.add(new Frame(tick,g.owner.side,g.owner.slot,target.side,target.slot,g.name()+" • "+message,damage,snap(0),snap(1),snap(2),blocked,Event.ITEM,g.item.kind,g.item.uid,g.spec.cooldown()+(g.owner.has(Status.FREEZE,tick)?1:0),g.spec.charges()==0?-1:g.spec.charges()-g.uses-1));
+    }
     /** Returns HP actually lost. Type: 0 ordinary, 1 bypass armor, 2 bypass both. */
     private int hurt(Fighter actor,Fighter target,int amount,int type,String message,Event event){
         if(!target.alive()||amount<=0)return 0;
@@ -72,7 +91,7 @@ final class TacticalBattle {
         int actual=type==0?Math.max(1,amount-armor):amount;
         int blocked=type==2?0:Math.min(actual,target.shield);target.shield-=blocked;
         int loss=Math.min(target.hp,actual-blocked);
-        target.hp-=loss;if(!target.alive())target.effects.clear();
+        target.hp-=loss;if(loss>0)target.lastHurt=tick;if(!target.alive())target.effects.clear();
         emit(actor,target,message,loss,blocked,event);return loss;
     }
     private void heal(Fighter actor,Fighter target,int amount,String message){
@@ -161,6 +180,54 @@ final class TacticalBattle {
             if(enemy.ability==Ability.THORNS&&v.alive())hurt(enemy,v,2+enemy.rank,0,"Kolce",Event.HIT);
         }
     }
+    /** Each equipped item has its own cooldown; one successful activation per living owner per tick. */
+    private void activateItems(int side){
+        boolean[] used=new boolean[slots];
+        ArrayList<Gear> ready=new ArrayList<>();
+        for(Gear g:gear)if(g.owner.side==side&&g.available()&&tick>=g.next&&!g.owner.has(Status.STUN,tick))ready.add(g);
+        ready.sort(Comparator.comparingInt((Gear g)->g.next).thenComparingInt(g->g.item.uid));
+        for(Gear g:ready)if(!used[g.owner.slot]&&g.available()&&tick>=g.next&&first(1-side)!=null&&activate(g)){
+            used[g.owner.slot]=true;g.uses++;g.lastUsed=tick;g.next=tick+g.spec.cooldown()+(g.owner.has(Status.FREEZE,tick)?1:0);
+        }
+    }
+    private boolean activate(Gear g){
+        Fighter owner=g.owner;int power=g.spec.power();
+        switch(g.spec.kind()){
+            case BLADE,ARCANE->{
+                Fighter enemy=taunting(1-owner.side);if(enemy==null)enemy=first(1-owner.side);if(enemy==null)return false;
+                int armor=Math.max(0,enemy.armor-(enemy.has(Status.MARK,tick)?2:0));
+                int actual=g.spec.kind()==Kind.BLADE?Math.max(1,power-armor):power;
+                int block=Math.min(actual,enemy.shield);enemy.shield-=block;int loss=Math.min(enemy.hp,actual-block);
+                enemy.hp-=loss;if(loss>0)enemy.lastHurt=tick;if(!enemy.alive())enemy.effects.clear();
+                emitGear(g,enemy,g.spec.label(),loss,block);return true;
+            }
+            case SHIELD->{
+                if(owner.lastHurt<1||owner.lastHurt<=g.lastUsed||owner.shield>3)return false;
+                int before=owner.shield;owner.shield=Math.min(MAX_SHIELD,owner.shield+power);emitGear(g,owner,"osłona +"+(owner.shield-before),0,0);return true;
+            }
+            case FOOD->{
+                if(owner.hp*5L>owner.max*3L||owner.hp>=owner.max)return false;
+                int n=Math.min(power,owner.max-owner.hp);owner.hp+=n;emitGear(g,owner,"posiłek", -n,0);return true;
+            }
+            case HERB->{
+                Fighter target=afflicted(owner.side);
+                if(target!=null)for(Status s:new Status[]{Status.STUN,Status.FREEZE,Status.BLEED,Status.BURN,Status.POISON,Status.MARK})if(target.has(s,tick)){
+                    target.effects.remove(s);emitGear(g,target,"oczyszcza: "+s.title,0,0);return true;
+                }
+                target=null;
+                for(Fighter a:f[owner.side])if(a!=null&&a.alive()&&a.hp*100L<=a.max*65L&&(target==null||a.max-a.hp>target.max-target.hp))target=a;
+                if(target==null)return false;
+                int n=Math.min(power,target.max-target.hp);target.hp+=n;emitGear(g,target,"leczenie", -n,0);return true;
+            }
+            case TOOL->{
+                Gear target=null;
+                for(Gear a:g.neighbors)if(a.spec.kind()!=Kind.TOOL&&a.available()&&a.next>tick+1&&(target==null||a.next<target.next))target=a;
+                if(target==null)return false;
+                int n=Math.min(power,target.next-tick-1);target.next-=n;emitGear(g,target.owner,"przyspiesza "+target.name()+" o "+n+" tyk.",0,0);return true;
+            }
+        }
+        return false;
+    }
     private Result simulate(long seed){
         // Apply opening shields, then record initial snapshot.
         for(Fighter[] side:f)for(Fighter v:side)if(v!=null&&v.ability==Ability.GUARD)for(Fighter ally:side)if(ally!=null)ally.shield=Math.min(MAX_SHIELD,ally.shield+3*v.rank);
@@ -169,7 +236,7 @@ final class TacticalBattle {
         for(tick=1;tick<=LIMIT;tick++){
             if(first(0)==null||first(1)==null)break;periodic();
             int priority=(int)((tick+(seed&1))&1);
-            for(int order=0;order<2;order++)for(Fighter v:f[(priority+order)%2])if(v!=null)action(v);
+            for(int order=0;order<2;order++){int side=(priority+order)%2;for(Fighter v:f[side])if(v!=null)action(v);if(activeGear&&first(side)!=null&&first(1-side)!=null)activateItems(side);}
         }
         Fighter a=first(0),b=first(1);int outcome=a==null&&b==null?0:a==null?-1:b==null?1:0;
         if(a!=null&&b!=null){int[] hp={0,0};for(Fighter[] side:f)for(Fighter v:side)if(v!=null)hp[v.side]+=v.hp;outcome=Integer.compare(hp[0],hp[1]);}

@@ -236,6 +236,18 @@ public final class SmokeInstrumentation extends Instrumentation {
             if(g.battleSeed!=scoutSeed||g.battle.kinds()[1][0]!=enemyKind)throw new AssertionError("Scout actual fight");
             if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
             if(view.g.phase==Run.Phase.RESULT){screenshot("43-contract-result");tap(550,435);g=checkpoint(Run.Phase.SHOP,4);if(g.contract!=null||g.scoutSeed!=0)throw new AssertionError("Round reset");}
+            // Active equipment: inspect cooldown, show an actual emitted item activation, open item totals.
+            Run active=new Run(9005);active.pick(0);active.round=6;active.gold=20;active.team[1]=new Run.Unit(8);active.team[2]=new Run.Unit(21);
+            active.pack.add(new Run.Placed(active.nextUid++,5,0,2,0));active.pack.add(new Run.Placed(active.nextUid++,4,1,1,0));
+            runOnMainSync(()->{view.g=active;view.menu=false;view.resetSelection();view.changed();});waitForIdleSync();
+            tap(653,180);tap(965,514);if(view.itemDetailKind!=0)throw new AssertionError("Active item description");screenshot("44-active-item-info");tap(850,140);
+            tapNow(460,596);g=checkpoint(Run.Phase.BATTLE,6);if(g.battleRules!=Run.CURRENT_RULES)throw new AssertionError("Active rules");
+            int itemFrame=-1;for(int j=0;j<g.battle.frames().size();j++)if(g.battle.frames().get(j).event()==BattleEngine.Event.ITEM){itemFrame=j;break;}
+            if(itemFrame<0)throw new AssertionError("No item activation");int index=itemFrame;
+            runOnMainSync(()->{view.battleCursor=index;view.frameStart=SystemClock.uptimeMillis();view.speed=1;view.invalidate();});screenshot("45-active-item-combat");
+            if(view.g.phase==Run.Phase.BATTLE)tapNow(940,574);waitForIdleSync();
+            g=checkpoint(Run.Phase.RESULT,6);if(BattleReport.of(g.battle).gear.isEmpty())throw new AssertionError("Active report empty");
+            tap(550,376);tap(710,61);if(view.reportPage!=-1)throw new AssertionError("Gear report tab");screenshot("46-active-item-report");tap(990,62);
             report.putString("stream","\nPACKBOUND_SMOKE_PASS\n");finish(Activity.RESULT_OK,report);
         }catch(Throwable failure){report.putString("stream","\nPACKBOUND_SMOKE_FAIL: "+android.util.Log.getStackTraceString(failure)+"\n");finish(Activity.RESULT_CANCELED,report);}
     }

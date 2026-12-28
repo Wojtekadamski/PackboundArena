@@ -89,7 +89,7 @@ public final class ContractTest {
             Run resumed=reload(s);check(Arrays.deepEquals(s.battle.kinds(),resumed.battle.kinds())&&s.battle.outcome()==resumed.battle.outcome(),"scouted replay");
             check(s.resolveBattle(),"resolve");if(s.phase==Run.Phase.RESULT)check(s.nextRound()&&s.scoutSeed==0,"reset scout");
         }
-        Run old=team(4,2026);old.startBattle();Run migrated=RunSave.decode(v9(old));check(migrated.contract==null&&migrated.scoutSeed==0&&migrated.battleRules==8&&migrated.battle.outcome()==old.battle.outcome()&&Arrays.deepEquals(migrated.battle.kinds(),old.battle.kinds()),"v9 replay preserved");
+        Run old=team(4,2026);old.startBattle();old.battleRules=8;old.battle=BattleEngine.fight(old,old.battleSeed);Run migrated=RunSave.decode(v9(old));check(migrated.contract==null&&migrated.scoutSeed==0&&migrated.battleRules==8&&migrated.battle.outcome()==old.battle.outcome()&&Arrays.deepEquals(migrated.battle.kinds(),old.battle.kinds()),"v9 replay preserved");
         System.out.println("PASS "+checks+" caravan contract, scouting and migration checks");
     }
 }

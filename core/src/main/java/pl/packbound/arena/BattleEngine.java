@@ -5,12 +5,15 @@ import static pl.packbound.arena.Catalog.*;
 
 public final class BattleEngine {
     private BattleEngine(){}
-    public record Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields,int[][] effects,int blocked,Event event){
+    public record Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields,int[][] effects,int blocked,Event event,int itemKind,int itemUid,int itemCooldown,int itemChargesLeft){
+        public Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields,int[][] effects,int blocked,Event event){
+            this(tick,side,actor,targetSide,target,message,damage,hp,shields,effects,blocked,event,-1,-1,0,-1);
+        }
         public Frame(int tick,int side,int actor,int targetSide,int target,String message,int damage,int[][] hp,int[][] shields){
             this(tick,side,actor,targetSide,target,message,damage,hp,shields,new int[2][Run.LEGACY_SLOTS],0,Event.NORMAL);
         }
     }
-    public enum Event { NORMAL, HIT, HEAL, STATUS, DOT, COMBO, CLEANSE, DEFEND }
+    public enum Event { NORMAL, HIT, HEAL, STATUS, DOT, COMBO, CLEANSE, DEFEND, ITEM }
     public enum Status {
         POISON("TRU","Trucizna","1 HP na tyknięcie, omija pancerz i osłonę",0xff8ad975),
         BURN("OG","Podpalenie","2 obrażenia co 2 tyknięcia; osłona chroni",0xffff9d53),
@@ -37,7 +40,7 @@ public final class BattleEngine {
     }
     private static int[][] current(Fighter[][] f,boolean shield){int[][] a=new int[2][Run.LEGACY_SLOTS];for(int i=0;i<2;i++)for(int j=0;j<Run.LEGACY_SLOTS;j++)if(f[i][j]!=null)a[i][j]=shield?f[i][j].shield:f[i][j].hp;return a;}
     private static void frame(ArrayList<Frame> f,int tick,int side,int actor,int ts,int target,String msg,int dmg,Fighter[][] units){f.add(new Frame(tick,side,actor,ts,target,msg,dmg,current(units,false),current(units,true)));}
-    public static Run opponent(int round,long seed){return opponent(round,seed,8);}
+    public static Run opponent(int round,long seed){return opponent(round,seed,Run.CURRENT_RULES);}
     static Run opponent(int round,long seed,int rules){
         if(rules>=4)return TacticalAI.opponent(round,seed,rules);
         Run r=new Run(seed^0x6a09e667f3bcc909L);r.phase=Run.Phase.SHOP;r.round=round;r.gold=0;r.battleRules=rules;if(rules>=2)r.rows=round>=9?7:round>=5?6:5;

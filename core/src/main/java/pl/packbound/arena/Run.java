@@ -4,6 +4,7 @@ import java.util.*;
 import static pl.packbound.arena.Catalog.*;
 
 public final class Run {
+    public static final int CURRENT_RULES=9;
     public static final int COLS=6,MAX_COLS=8,ROWS=5,MAX_ROWS=7,LEGACY_SLOTS=3,SLOTS=4,OFFERS=4,STASH_SLOTS=4,MAX_ROUNDS=16,WIN_TARGET=10;
     public enum Phase { PICK, SHOP, BATTLE, RESULT, WON, LOST }
     public static final class Unit {
@@ -53,7 +54,7 @@ public final class Run {
     public Phase phase=Phase.PICK;public int round=1,gold=10,hearts=5,wins,losses,draws,nextUid=1;public long rng,battleSeed;
     public ChallengeModifier modifier=ChallengeModifier.NONE;public GameMode mode=GameMode.STANDARD;public Difficulty difficulty=Difficulty.NORMAL;public long day,runId;public int peakRank=1;public boolean profileRecorded,alternateStarters;
     public PlayerClass playerClass=PlayerClass.ADVENTURER;public Formation formation=Formation.BALANCED;public int cols=COLS;
-    public int lastOutcome,rows=ROWS,battleRules=8,craftCount;public BattleEngine.Result battle;
+    public int lastOutcome,rows=ROWS,battleRules=CURRENT_RULES,craftCount;public BattleEngine.Result battle;
     public Run(long seed){rng=seed==0?0x4f4f3e19acde1245L:seed;runId=rng;}
     public boolean configure(GameMode mode,Difficulty difficulty,long day,long id,boolean alternate){
         if(phase!=Phase.PICK||mode==null||difficulty==null||id==0||mode==GameMode.DAILY&&(day<0||day>3000000))return false;
@@ -86,7 +87,7 @@ public final class Run {
     }
     public Run scoutOpponent(){
         if(phase!=Phase.SHOP||scoutSeed==0)return null;
-        return TacticalAI.opponent(round,scoutSeed,8,difficulty,mode,rival());
+        return TacticalAI.opponent(round,scoutSeed,CURRENT_RULES,difficulty,mode,rival());
     }
     public int offerPrice(Offer o){return o.price()+modifier.price;}
     public int rerollCost(){return 1+modifier.reroll;}
@@ -139,7 +140,7 @@ public final class Run {
         Set<Integer> distinct=new HashSet<>();for(Unit u:team)if(u!=null&&u.faction()==f)distinct.add(u.kind);return distinct.size();
     }
     public int factionLevel(int slot){Unit u=team[slot];return u==null?0:Math.max(0,factionCount(u.faction())-1);}
-    public Stats stats(int slot){return stats(slot,8);}
+    public Stats stats(int slot){return stats(slot,CURRENT_RULES);}
     Stats stats(int slot,int rules){
         Unit u=team[slot];if(u==null)return new Stats(0,0,0,0,0,0,0,0,0);
         Creature d=u.def();int rank=u.rank(),hp=d.hp()+(rank-1)*6,atk=d.attack()+(rank-1)*2,armor=d.armor(),cd=d.cooldown(),syn=0,guard=0,regen=0,burn=0,frost=0;
@@ -316,14 +317,14 @@ public final class Run {
     public boolean sellUnit(int slot){if(phase!=Phase.SHOP||slot<0||slot>=activeSlots()||team[slot]==null||units()<=1)return false;gold+=Math.max(1,team[slot].def().cost()*team[slot].copies/2);team[slot]=null;return true;}
     public boolean sellItem(int uid){if(phase!=Phase.SHOP)return false;Placed p=byId(uid);if(p==null)return false;gold+=Math.max(1,p.def().cost()*p.copies/2);pack.remove(p);return true;}
     public boolean startBattle(){
-        if(!canStartBattle())return false;battleSeed=scoutSeed!=0?scoutSeed:nextSeed();battleRules=8;battle=BattleEngine.fight(this,battleSeed);phase=Phase.BATTLE;return true;
+        if(!canStartBattle())return false;battleSeed=scoutSeed!=0?scoutSeed:nextSeed();battleRules=CURRENT_RULES;battle=BattleEngine.fight(this,battleSeed);phase=Phase.BATTLE;return true;
     }
     public boolean resolveBattle(){
         if(phase!=Phase.BATTLE||battleSeed==0)return false;if(battle==null)battle=BattleEngine.fight(this,battleSeed);
         lastOutcome=battle.outcome();if(lastOutcome>0)wins++;else if(lastOutcome<0){losses++;hearts=Math.max(0,hearts-1);}else draws++;
         if(mode!=GameMode.ENDLESS&&wins>=WIN_TARGET)phase=Phase.WON;else if(hearts==0||mode!=GameMode.ENDLESS&&round>=MAX_ROUNDS||round>=Integer.MAX_VALUE-1)phase=Phase.LOST;else phase=Phase.RESULT;return true;
     }
-    public boolean nextRound(){if(phase!=Phase.RESULT)return false;int rivalReward=rival()!=null&&lastOutcome>0?2:0,contractReward=contractReward();contract=null;scoutSeed=0;round++;gold=Math.min(20,gold+contractReward+8+difficulty.income+modifier.income+rivalReward+(lastOutcome>0?1:0)+((round-2)%3==0&&playerClass==PlayerClass.ADVENTURER?2:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=8;return true;}
+    public boolean nextRound(){if(phase!=Phase.RESULT)return false;int rivalReward=rival()!=null&&lastOutcome>0?2:0,contractReward=contractReward();contract=null;scoutSeed=0;round++;gold=Math.min(20,gold+contractReward+8+difficulty.income+modifier.income+rivalReward+(lastOutcome>0?1:0)+((round-2)%3==0&&playerClass==PlayerClass.ADVENTURER?2:0));fillOffers(true);phase=Phase.SHOP;battle=null;battleSeed=0;battleRules=CURRENT_RULES;return true;}
 }
 
 
